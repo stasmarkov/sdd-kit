@@ -304,6 +304,14 @@ The gate planner (`trust-store.mjs`, which `/lint`, `/run-tests` and `verificati
 
 Check the `node` first on PATH, the one the skills call; a newer node elsewhere (nvm, a version manager shim that is not active) does not count.
 
+#### Check 13b: Claude Code Version
+
+Every kit plugin manifest declares `engines: { "claude-code": ">=2.1.305" }`. Run `claude --version` (the first number in its output is the version), in file-copy and plugin mode alike, and report:
+
+- 2.1.305 or later → `[PASS] Claude Code: v<x> (2.1.305+ required)`.
+- Below 2.1.305 → `[WARN] Claude Code: v<x> (2.1.305+ required). Fix: upgrade Claude Code (run claude update, or reinstall it) to 2.1.305 or later`.
+- `claude: command not found`, exit 127 or no version in the output → `[SKIP] Claude Code: version not checked (claude CLI not found)`.
+
 #### Check 14: Built-in Diagnostics
 
 Always end with a SKIP-style note recommending the Claude Code built-ins, which check what this skill cannot see from files alone:
@@ -330,6 +338,7 @@ Framework Health Check (project, v<version>)
 [WARN] Golden Triangle: docs/context/ not found
 [PASS] Hooks wired and firing (block-dangerous exit=2)
 [PASS] Node: v22.4.1 (18+ required)
+[PASS] Claude Code: v2.1.341 (2.1.305+ required)
 [WARN] Settings: unknown key "autoReview" in .claude/settings.json (no effect)
 [WARN] Permissions: 143 allow rules in settings.local.json — run /fewer-permission-prompts
 [WARN] Memory: contradictory instructions

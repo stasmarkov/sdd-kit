@@ -17,40 +17,14 @@
       "description": "GitHub integration for releases and deployments over HTTP transport"
     },
     "sentry": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@sentry/mcp-server"
-      ],
-      "env": {
-        "SENTRY_AUTH_TOKEN": "${SENTRY_AUTH_TOKEN}",
-        "SENTRY_ORG": "${SENTRY_ORG}",
-        "SENTRY_PROJECT": "${SENTRY_PROJECT}"
-      },
-      "description": "Error monitoring and incident tracking"
+      "type": "http",
+      "url": "https://mcp.sentry.dev/mcp",
+      "description": "Error monitoring and incident tracking. Remote server, OAuth on first use."
     },
     "datadog": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@datadog/mcp-server"
-      ],
-      "env": {
-        "DD_API_KEY": "${DD_API_KEY}",
-        "DD_APP_KEY": "${DD_APP_KEY}"
-      },
-      "description": "APM, metrics, and log analysis"
-    },
-    "slack": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-slack"
-      ],
-      "env": {
-        "SLACK_TOKEN": "${SLACK_TOKEN}"
-      },
-      "description": "Team notifications for incidents and releases"
+      "type": "http",
+      "url": "https://mcp.datadoghq.com/v1/mcp",
+      "description": "APM, metrics, and log analysis. Remote server, OAuth on first use. Other Datadog sites use their own host: mcp.datadoghq.eu, mcp.us3.datadoghq.com, mcp.us5.datadoghq.com, mcp.ap1.datadoghq.com, mcp.ap2.datadoghq.com, mcp.uk1.datadoghq.com."
     }
   }
 }

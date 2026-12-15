@@ -27,7 +27,7 @@ you can also copy from here:
 
 ```bash
 claude mcp add --scope user context7 -- npx -y @upstash/context7-mcp
-claude mcp add --scope user playwright -- npx -y @playwright/mcp@0.0.83 --headless --isolated
+claude mcp add --scope user playwright -- npx -y @playwright/mcp@0.0.86 --headless --isolated
 ```
 
 ## Optional servers
@@ -43,27 +43,32 @@ Claude Code asks you to approve a new project server; start a new session and ch
 | Server | When to use | Requires | Ships with |
 |--------|-------------|----------|------------|
 | `phpstorm` | You work in PhpStorm and want IDE symbols, inspections, refactorings, and DB access | PhpStorm MCP server enabled; copy the exact SSE URL from Settings > Tools > MCP Server | core |
-| `serena` | Semantic code navigation on a large codebase without an IDE | [uv](https://docs.astral.sh/uv/) | core |
+| `serena` | Semantic code navigation on a large codebase without an IDE | [uv](https://docs.astral.sh/uv/), then `uv tool install -p 3.13 serena-agent` | core |
 | `laravel-boost` | Laravel-aware tools for the running app | `composer require laravel/boost --dev` | Laravel add-on |
 | `github` | Working with PRs, issues, and releases from the session | `GITHUB_TOKEN` in your environment | core |
-| `ddev` | Controlling a DDEV environment | `npm install -g ddev-mcp` | devenv add-on |
 | `obsidian` | Syncing specs and docs to an Obsidian vault (`/sync-obsidian`) | Obsidian Local REST API plugin with its non-encrypted HTTP server on; `OBSIDIAN_API_KEY` | core |
 | `sequential-thinking` | Structured multi-step reasoning; rarely needed with current models | Node.js | core |
 
-`mcp-configs/production.json` holds the servers for operations work (Sentry, Datadog, Slack, plus context7 and github); the Next.js
-add-on adds Vercel in its own `production.json`.
+`mcp-configs/production.json` holds the servers for operations work (Sentry and Datadog, plus context7 and github); the Next.js
+add-on adds Vercel in its own `production.json`. Sentry, Datadog and Vercel are remote servers: you sign in with OAuth in the
+browser, so they need no token. Datadog's default site is US1; for another site use its URL: https://mcp.datadoghq.com/v1/mcp (US1), https://mcp.us3.datadoghq.com/v1/mcp (US3), https://mcp.us5.datadoghq.com/v1/mcp (US5), https://mcp.datadoghq.eu/v1/mcp (EU1), https://mcp.ap1.datadoghq.com/v1/mcp (AP1), https://mcp.ap2.datadoghq.com/v1/mcp (AP2) or https://mcp.uk1.datadoghq.com/v1/mcp (UK1).
+
+The kit does not ship a Slack server. Slack's own MCP server needs your own registered Slack app; follow
+[Slack's guide](https://docs.slack.dev/ai/mcp-server/) to set it up.
 
 Enable a server with one of these commands, run from your project root:
 
 ```bash
 claude mcp add --scope project --transport sse phpstorm http://localhost:64342/sse
-claude mcp add --scope project serena -- uvx --from git+https://github.com/oraios/serena serena start-mcp-server --context claude-code --project .
+claude mcp add --scope project serena -- serena start-mcp-server --context claude-code --project-from-cwd
 claude mcp add --scope project laravel-boost -- php artisan boost:mcp
 claude mcp add --scope project --transport http github https://api.githubcopilot.com/mcp/ \
   --header 'Authorization: Bearer ${GITHUB_TOKEN}'
-claude mcp add --scope project ddev -- ddev-mcp --single-project
 claude mcp add --scope project obsidian -e 'OBSIDIAN_API_KEY=${OBSIDIAN_API_KEY}' \
-  -e OBSIDIAN_BASE_URL=http://127.0.0.1:27123 -- npx -y @cyanheads/obsidian-mcp-server
+  -e OBSIDIAN_BASE_URL=http://127.0.0.1:27123 -- npx -y obsidian-mcp-server
+claude mcp add --scope project --transport http sentry https://mcp.sentry.dev/mcp
+claude mcp add --scope project --transport http datadog https://mcp.datadoghq.com/v1/mcp
+claude mcp add --scope project --transport http vercel https://mcp.vercel.com
 claude mcp add --scope project sequential-thinking -- npx -y @modelcontextprotocol/server-sequential-thinking
 ```
 

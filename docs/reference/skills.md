@@ -32,6 +32,7 @@ Every skill the kit and its add-ons ship, with how to invoke it. Start spec-driv
 | `progress` | core | `/progress` | 2026-10-19 | Use when resuming work and asking where was I, what next, what's left or how many specs remain. Shows per-spec task progress, backlog.md… |
 | `run-tests` | core | `/run-tests` | 2026-10-22 | Run the test suites of the detected stack - the test gates from the stack manifest, with filtering by name or module, coverage and… |
 | `schema-first` | core | auto only | 2026-10-22 | Document schemas before migrations. Use when designing databases or planning data models. |
+| `sdd-init` | core | `/sdd-init` (manual only) |  | Use once per project to create .claude/sdd-kit.json, the one settings file for repos, dev URLs, commit style and cost profile. Asks three… |
 | `sdd` | core | `/sdd` | 2026-10-19 | Use when starting work on a ticket (PROJ-123), a bug, a feature or a tech choice, or when asked to run a workflow. Picks the route and… |
 | `security-audit` | core | auto only |  | Security guidance and vulnerability review for codebases, APIs, services, CLIs and libraries. Use for security questions, focused reviews… |
 | `security-scan` | core | `/security-scan` |  | Use for a security check before a release or after new dependencies or auth code. Audits dependencies, scans for injection, XSS, secrets… |

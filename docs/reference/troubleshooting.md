@@ -28,9 +28,11 @@ If the installer printed "Hooks were NOT installed", `settings.json` was probabl
 fix it and re-run. Then run `/hooks` and `/framework-doctor`. In plugin mode hooks come from
 the plugin's `hooks/hooks.json`, not your `settings.json`.
 
+**Bash is blocked while a safety hook crashes.** `block-dangerous.sh` and `check-commit-msg.sh` use `onFailure: "block"`, so a crash blocks Bash instead of skipping the check. Install `jq` and `node`, check that the script path in the hook entry exists, or set `"disableAllHooks": true` temporarily and remove it afterwards ([CONFIGURE.md](configure.md#bash-is-blocked-while-a-safety-hook-crashes)).
+
 **The installer stops with "jq is required".** Install jq (`brew install jq` or `apt-get install jq`); the hook scripts need it too.
 
-**An old 1.x command name is not found.** The 1.x names redirect to the current skill and go in a later release; the 2.0.0 entry of the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/CHANGELOG.md) lists the renames. The old create-spec name, for instance, is now `/write-spec`.
+**An old 1.x command name is not found.** The 1.x names redirect to the current skill and go in a later release; the 2.0.0 entry of the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/CHANGELOG.md) lists the renames. The old create-spec name, for instance, is now `/write-spec`.
 
 **Spec ids collide.** Use a ticket key (`spec-PROJ-123-...`) or let the timestamp id apply; never number specs by hand ([Spec IDs](specification-system.md#spec-ids-and-folder-names)).
 

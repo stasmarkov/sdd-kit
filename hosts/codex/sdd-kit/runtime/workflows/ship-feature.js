@@ -507,7 +507,7 @@ const HOSTS = {
     skillsDir: '.cursor/skills',
   },
 }
-const KIT_VERSION = '4.6.0'
+const KIT_VERSION = '4.8.0'
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
 
 // Keys inlined at build time. Overlay manifests can never replace them.
@@ -1369,6 +1369,9 @@ const BROWSER_GUIDE = `BROWSER: when this step needs a browser (web UI, navigati
 // The host reaches the runtime only through the sddHost global that the workflow bridge injects;
 // Claude Code has no bridge, so the global is absent and the registry text below applies unchanged.
 const HOST = typeof sddHost === 'string' && hasOwn(HOSTS, sddHost) ? sddHost : 'claude'
+// Agents that run in a browser phase but write or run test files through the test runner; browser:"off" does not change them.
+const BROWSER_OFF_EXEMPT_LABELS = new Set(['acceptance:e2e'])
+const browserOffGuide = () => `BROWSER: browser steps are off for this project (browser is "off" in ${HOST_SETTINGS_FILE}). Do not open a browser, call any Playwright or Claude in Chrome tool, or start a dev server for one. Report every browser check as exactly "${SETTINGS_BROWSER_OFF_NOTE}", never as a pass. Still trace the scenario through the code and the tests.`
 const browserGuideFor = () => HOSTS[HOST].browserGuide || BROWSER_GUIDE
 // Where the host keeps project stacks, user stacks, agents and its trust store; Claude's values reproduce the text below unchanged.
 const HOST_STACKS_DIR = HOSTS[HOST].stacksDir
@@ -1484,6 +1487,18 @@ function agentCapLine() {
   const { limit, used, refused, phase } = RUN_COST.cap
   if (limit === null) return `agents: ${used} (no cap)`
   return refused > 0 ? `agents: ${used} of ${limit} (cap reached in ${phase})` : `agents: ${used} of ${limit}`
+}
+
+/**
+ * The Report prompt's instruction for the Cost table's token columns: the Report agent runs the kit's
+ * workflow-cost script for this run and prints its per-phase totals.
+ * @param {string|null} [specId]  the spec the run executes; without one the newest run of the project is used
+ * @returns {string}
+ * @example tokenCostRule('spec-20261210-1600-x') // '... node <script> --spec spec-20261210-1600-x ...'
+ */
+function tokenCostRule(specId) {
+  const selector = specId && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(specId) ? `--spec ${specId}` : '--latest'
+  return `Tokens per phase: find the first of .claude/scripts/workflow-cost.mjs, ~/.claude/scripts/workflow-cost.mjs and the newest match of ~/.claude/plugins/cache/*/sdd-kit/*/scripts/workflow-cost.mjs (a plugin install; the Bash tool does not get CLAUDE_PLUGIN_ROOT, so list that glob) that exists, then run "node <that script> ${selector}" with Bash from the current folder. On exit 0 print a table with the columns Phase, Agents, New input, Cache read and Output from its JSON phases, and a Total row (its total). On exit 2, or when no script is found, print "tokens: n/a" and the command "node <the script path you found> ${selector}" to run later; when no script was found, the command "node <candidate> ${selector}" with each of the three candidate paths, so the owner can run the one that exists. The totals include only the part of this Report agent's own usage written before the script ran.`
 }
 
 /**
@@ -1766,7 +1781,7 @@ async function runAgent(prompt, opts) {
     }
   }
   costPhase((opts && opts.phase) || 'unphased').agents += 1
-  if (opts && BROWSER_PHASES.has(opts.phase)) prompt = `${prompt}\n\n${browserGuideFor()}`
+  if (opts && BROWSER_PHASES.has(opts.phase) && !(browserOff() && BROWSER_OFF_EXEMPT_LABELS.has(opts.label))) prompt = `${prompt}\n\n${browserOff() ? browserOffGuide() : browserGuideFor()}`
   if (!opts || !opts.agentType || opts.agentType === 'general-purpose') return launch(prompt, opts)
   const name = opts.agentType
   const { agentType, ...rest } = opts
@@ -2441,6 +2456,271 @@ function installOverlay(merged) {
   MANIFESTS_DECLINED = !!((merged.rejected || []).length || (merged.ignored || []).length || (merged.untrusted || []).length)
 }
 
+// --- sdd-kit settings: begin ---
+const SETTINGS_FILE = '.claude/sdd-kit.json';
+const SETTINGS_SECRET_KEY = /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i;
+const SETTINGS_MAX_REGEX = 200;
+const SETTINGS_DEFAULTS = { profile: 'standard', browser: 'mcp', testFirst: 'new', commitStyle: 'conventional' };
+const SETTINGS_ENV = { testFirst: 'SDD_KIT_TEST_FIRST', commitStyle: 'SDD_KIT_COMMIT_STYLE', protectedBranches: 'SDD_KIT_PROTECTED_BRANCHES' };
+const SETTINGS_ENUMS = {
+  profile: ['quick', 'standard'],
+  browser: ['mcp', 'off'],
+  testFirst: ['strict', 'new', 'warn'],
+};
+const SETTINGS_COMMIT_STYLES = ['conventional', 'ticket', 'either', 'off'];
+const SETTINGS_ROLES = ['backend', 'frontend', 'fullstack'];
+const SETTINGS_KEYS = ['repos', 'profile', 'maxAgents', 'browser', 'testFirst', 'commitStyle', 'protectedBranches', 'prBase'];
+
+const settingsList = (values) => values.map((v) => `"${v}"`).join(', ');
+const settingsNonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
+
+function settingsCheckRepos(value) {
+  if (!Array.isArray(value)) return 'must be an array of {path, role?, url?}';
+  let backends = 0;
+  for (const [i, repo] of value.entries()) {
+    if (!repo || typeof repo !== 'object' || Array.isArray(repo)) return `entry ${i} must be an object {path, role?, url?}`;
+    for (const k of Object.keys(repo)) {
+      if (!['path', 'role', 'url'].includes(k)) return `entry ${i} has unknown key "${k}"; use path, role or url`;
+    }
+    if (!settingsNonEmpty(repo.path)) return `entry ${i} needs a "path" string`;
+    if (repo.role !== undefined && !SETTINGS_ROLES.includes(repo.role)) return `entry ${i} role must be one of ${settingsList(SETTINGS_ROLES)}`;
+    if (repo.url !== undefined && !settingsNonEmpty(repo.url)) return `entry ${i} url must be a non-empty string`;
+    if (/\/\/[^/@\s]+@/.test(repo.url || '')) return `entry ${i} url carries credentials; remove the user:password part, the file never holds secrets`;
+    if (repo.role === 'backend') backends += 1;
+  }
+  return backends > 1 ? 'allows at most one backend repo' : '';
+}
+
+function settingsCheckCommitStyle(value) {
+  if (typeof value === 'string') {
+    return SETTINGS_COMMIT_STYLES.includes(value) ? '' : `must be one of ${settingsList(SETTINGS_COMMIT_STYLES)} or {"custom": "<regex>"}`;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).join() !== 'custom') {
+    return `must be one of ${settingsList(SETTINGS_COMMIT_STYLES)} or {"custom": "<regex>"}`;
+  }
+  const pattern = value.custom;
+  if (!settingsNonEmpty(pattern)) return '"custom" must be a non-empty regex string';
+  if (pattern.length > SETTINGS_MAX_REGEX) return `custom regex is longer than ${SETTINGS_MAX_REGEX} characters; shorten it`;
+  try {
+    new RegExp(pattern);
+  } catch {
+    return 'custom regex does not compile; fix its JavaScript regex syntax';
+  }
+  return '';
+}
+
+/**
+ * Validates a parsed .claude/sdd-kit.json.
+ * @param {unknown} raw parsed JSON
+ * @returns {{settings: object, problems: {key: string, message: string}[]}} the valid keys and one
+ *   problem per invalid or unknown key; an invalid key is left out so the next source applies.
+ */
+function validateSettings(raw) {
+  const settings = {};
+  const problems = [];
+  const problem = (key, message) => problems.push({ key, message });
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    problem('(file)', 'must be a JSON object; see the keys in docs CONFIGURE.md');
+    return { settings, problems };
+  }
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === '$schema') continue;
+    if (SETTINGS_SECRET_KEY.test(key)) {
+      problem(key, 'looks like a secret and is rejected; remove it, the file never holds secrets (use an env var)');
+      continue;
+    }
+    if (!SETTINGS_KEYS.includes(key)) {
+      problem(key, `is not a setting; remove it or use one of ${settingsList(SETTINGS_KEYS)}`);
+      continue;
+    }
+    let message = '';
+    if (key === 'repos') message = settingsCheckRepos(value);
+    else if (key === 'commitStyle') message = settingsCheckCommitStyle(value);
+    else if (SETTINGS_ENUMS[key]) message = SETTINGS_ENUMS[key].includes(value) ? '' : `must be one of ${settingsList(SETTINGS_ENUMS[key])}`;
+    else if (key === 'maxAgents') message = Number.isInteger(value) && value >= 1 && value <= 1000 ? '' : 'must be an integer from 1 to 1000';
+    else if (key === 'protectedBranches') message = Array.isArray(value) && value.every(settingsNonEmpty) ? '' : 'must be an array of branch names or globs';
+    else if (key === 'prBase') message = settingsNonEmpty(value) ? '' : 'must be a branch name';
+    if (message) problem(key, message);
+    else settings[key] = value;
+  }
+  return { settings, problems };
+}
+
+/**
+ * Merges a workspace file with a repo file, key by key; the repo wins.
+ * @param {object} workspace validated workspace settings (may be empty)
+ * @param {object} repo validated repo settings (may be empty)
+ * @returns {object} merged settings
+ */
+function mergeSettings(workspace, repo) {
+  return { ...workspace, ...repo };
+}
+
+/**
+ * Resolves every key to its effective value and source.
+ * Order: env var, file, built-in default. protectedBranches adds the env list and the file list.
+ * @param {object} file merged valid settings
+ * @param {Record<string, string|undefined>} env process environment
+ * @returns {Record<string, {value: unknown, source: 'env'|'file'|'default'|'env+file'}>}
+ */
+function effectiveSettings(file, env) {
+  const out = {};
+  for (const key of SETTINGS_KEYS) {
+    const fromEnv = SETTINGS_ENV[key] && env[SETTINGS_ENV[key]] ? env[SETTINGS_ENV[key]] : '';
+    if (key === 'protectedBranches') {
+      const envList = fromEnv.split(/[\s,]+/).filter(Boolean);
+      const fileList = file[key] || [];
+      if (!envList.length && !fileList.length) continue;
+      const source = envList.length && fileList.length ? 'env+file' : envList.length ? 'env' : 'file';
+      out[key] = { value: [...new Set([...envList, ...fileList])], source };
+    } else if (fromEnv) {
+      out[key] = { value: fromEnv, source: 'env' };
+    } else if (key in file) {
+      out[key] = { value: file[key], source: 'file' };
+    } else if (key in SETTINGS_DEFAULTS) {
+      out[key] = { value: SETTINGS_DEFAULTS[key], source: 'default' };
+    }
+  }
+  return out;
+}
+// --- sdd-kit settings: end ---
+// Host-specific location of the same file (Claude keeps .claude/sdd-kit.json); used in prompts and log text.
+const HOST_SETTINGS_FILE = `${HOST_STACKS_DIR.replace(/\/stacks$/, '')}/sdd-kit.json`
+
+// The project settings file as Detect returned it. A workflow script cannot read files, so Detect reads
+// .claude/sdd-kit.json (workspace root first, then each repo root) and returns the raw text; the region
+// above validates it exactly as scripts/sdd-kit-settings.mjs does.
+let FILE_SETTINGS = { settings: {}, problems: [], files: [] }
+const SETTINGS_RAW_LIMIT = 20000
+const SETTINGS_SOURCE_LABEL = HOST_SETTINGS_FILE
+const SETTINGS_BROWSER_OFF_NOTE = `not run (browser off in ${HOST_SETTINGS_FILE})`
+
+/**
+ * Validates the settings files Detect returned and keeps the merged result for the run.
+ * A later file overrides an earlier one key by key; an invalid key is logged once and left out.
+ * @param {unknown} reported Detect's `settings`: [{ path, raw }]
+ * @returns {{ settings: object, problems: { key: string, message: string }[], files: string[] }}
+ */
+function loadFileSettings(reported) {
+  let merged = {}
+  const problems = []
+  const files = []
+  for (const item of Array.isArray(reported) ? reported : []) {
+    if (!item || typeof item !== 'object' || typeof item.raw !== 'string') continue
+    const where = typeof item.path === 'string' && SAFE_TEXT_PATTERN.test(item.path) ? item.path : HOST_SETTINGS_FILE
+    let parsed
+    if (item.raw.length > SETTINGS_RAW_LIMIT) parsed = { settings: {}, problems: [{ key: '(file)', message: `is longer than ${SETTINGS_RAW_LIMIT} characters; shorten it` }] }
+    else {
+      try {
+        parsed = validateSettings(JSON.parse(item.raw))
+      } catch (e) {
+        parsed = { settings: {}, problems: [{ key: '(file)', message: 'is not valid JSON; fix the syntax' }] }
+      }
+    }
+    files.push(where)
+    let fileSettings = parsed.settings
+    // `repos` paths are relative to the workspace root, so only the workspace file may list them; a repo's own file would replace the list with paths that match nothing.
+    const isWorkspaceFile = where.replace(/^(\.\/)+/, '') === SETTINGS_FILE || where.replace(/^(\.\/)+/, '') === HOST_SETTINGS_FILE
+    if (!isWorkspaceFile && 'repos' in fileSettings) {
+      const { repos: _ignored, ...rest } = fileSettings
+      fileSettings = rest
+      log(`Settings: ${where} repos is ignored in a repo-level file; list repos in ${HOST_SETTINGS_FILE} at the workspace root`)
+    }
+    merged = mergeSettings(merged, fileSettings)
+    for (const p of parsed.problems) problems.push({ ...p, file: where })
+  }
+  FILE_SETTINGS = { settings: merged, problems, files }
+  for (const p of problems) log(`Settings: ${p.file} ${p.key} ${p.message}`)
+  return FILE_SETTINGS
+}
+
+/** Whether the project settings turn the browser steps off; set from the file Detect read. */
+const browserOff = () => FILE_SETTINGS.settings.browser === 'off'
+
+/** The branch names and globs the settings file protects, in addition to the built-in set and the environment variable. */
+const fileProtectedBranches = () => FILE_SETTINGS.settings.protectedBranches || []
+
+/**
+ * The settings a run uses and where each came from. A run argument wins over the file, and the file over
+ * the built-in default (profile 'standard', browser 'mcp', maxAgents and repos left to the workflow).
+ * @param {*} runArgs the workflow args
+ * @returns {{ profile: { value: string, source: string }, maxAgents: { value: number|null, source: string }, browser: { value: string, source: string }, repos: { value: object[]|null, source: string } }}
+ */
+function runSettings(runArgs) {
+  const a = runArgs && typeof runArgs === 'object' ? runArgs : {}
+  const file = FILE_SETTINGS.settings
+  const pick = (name, argValue, fallback) => {
+    if (argValue !== undefined && argValue !== null) return { value: argValue, source: 'argument' }
+    if (hasOwn(file, name)) return { value: file[name], source: SETTINGS_SOURCE_LABEL }
+    return { value: fallback, source: 'default' }
+  }
+  return {
+    profile: pick('profile', a.profile, 'standard'),
+    maxAgents: pick('maxAgents', a.maxAgents, null),
+    browser: pick('browser', undefined, 'mcp'),
+    repos: pick('repos', a.repos, null),
+  }
+}
+
+/**
+ * The one Report line listing every problem found in the settings files, each with its fix;
+ * '' when the files are valid or absent. Ends with a newline so a prompt can place it on its own line.
+ * @returns {string}
+ */
+function settingsProblemsLine() {
+  const list = FILE_SETTINGS.problems.map((p) => `${p.file} ${p.key} ${p.message}`)
+  return list.length ? `Settings problems (print them as one line in the Stack section): ${list.join('; ')}\n` : ''
+}
+
+/** The one Report line naming each setting and its source. */
+function settingsSourceLine(resolved) {
+  const shown = (v) => (v === null ? 'workflow default' : Array.isArray(v) ? `${v.length} repo(s)` : typeof v === 'object' ? `${Object.keys(v).length} repo(s)` : String(v))
+  return `Settings: ${['profile', 'maxAgents', 'browser', 'repos'].map((k) => `${k} ${shown(resolved[k].value)} (${resolved[k].source})`).join(', ')}`
+}
+
+/**
+ * Applies the repos of the settings file to the detected repos: a detected repo listed in the file takes
+ * the file's role and dev URL (when it is a local dev URL), and unlisted repos are left out. When no
+ * listed path was detected the detected repos stay as they are.
+ * @param {object[]} list the repos resolveDetect returned
+ * @param {{ path: string, role?: string, url?: string }[]} fileRepos the file's repos
+ * @returns {object[]}
+ */
+function applyFileRepos(list, fileRepos) {
+  const key = (p) => String(p).replace(/^(\.\/)+/, '').replace(/\/+$/, '') || '.'
+  const wanted = new Map(fileRepos.map((r) => [key(r.path), r]))
+  const matched = list.filter((r) => wanted.has(key(r.path)))
+  if (!matched.length) {
+    log(`Settings: none of the repos in ${HOST_SETTINGS_FILE} was detected, so the detected repos are used. Fix: list repo paths relative to the workspace root`)
+    return list
+  }
+  return matched.map((r) => {
+    const f = wanted.get(key(r.path))
+    const out = { ...r }
+    if (f.role) out.role = f.role
+    if (f.url && isDevUrl(f.url)) out.devUrl = f.url
+    return out
+  })
+}
+
+/**
+ * Applies the settings file after Detect: the file's repos narrow the detected ones (unless the caller
+ * passed repo hints) and a file maxAgents sets the agent cap. A run argument always wins, so a cap
+ * from args.maxAgents is left as setAgentCap already set it.
+ * @param {*} runArgs the workflow args
+ * @param {object[]} detected the repos resolveDetect returned
+ * @param {{ hinted?: boolean, cap?: number|null, exempt?: string[] }} [options] hinted: the caller passed repo hints; cap: the workflow's default agent cap; exempt: phases the cap never refuses
+ * @returns {{ config: ReturnType<typeof runSettings>, repos: object[] }}
+ * @example
+ * const { config, repos } = applyRunSettings(isObj ? args : undefined, detectedRepos, { hinted: !!repoHints, cap: 60 })
+ */
+function applyRunSettings(runArgs, detected, { hinted = false, cap = null, exempt = [] } = {}) {
+  const config = runSettings(runArgs)
+  const repos = !hinted && config.repos.source !== 'default' && config.repos.source !== 'argument' ? applyFileRepos(detected, config.repos.value) : detected
+  if (config.maxAgents.source === SETTINGS_SOURCE_LABEL) setAgentCap(config.maxAgents.value, cap, exempt)
+  return { config, repos }
+}
+
 // --- Detect plumbing ---------------------------------------------------------
 
 // Schema fragments every workflow spreads into its Detect result schema.
@@ -2448,6 +2728,11 @@ const DETECT_EXTRA_SCHEMA = {
   stackManifests: {
     type: 'array',
     items: { type: 'object', required: ['source'], properties: { source: { type: 'string' }, raw: { type: 'string' }, sha256: { type: 'string' } } },
+  },
+  // The .claude/sdd-kit.json files Detect read, workspace root first: [{ path, raw }].
+  settings: {
+    type: 'array',
+    items: { type: 'object', required: ['path', 'raw'], properties: { path: { type: 'string' }, raw: { type: 'string' } } },
   },
   // Absent and unreadable stores are both null (or omitted); unreadable also adds a discovery error.
   trustStore: { type: ['string', 'null'] },
@@ -2466,6 +2751,8 @@ const REPO_UNLESS_SCHEMA = {
   items: { type: 'object', required: ['gate', 'glob'], properties: { gate: { type: 'string' }, glob: { type: 'string' } } },
 }
 const GATE_NAMES_SCHEMA = { type: 'array', items: { type: 'string' } }
+// Per repo: whether the repo root holds an executable verify.sh and a Makefile with a `test` target.
+const ROOT_SCRIPTS_SCHEMA = { type: 'object', properties: { verifySh: { type: 'boolean' }, makeTest: { type: 'boolean' } } }
 // Per repo: the unmet entries of each gate whose requires list is unmet, each entry as the manifest writes it.
 const MISSING_REQUIRES_SCHEMA = {
   type: 'array',
@@ -2484,6 +2771,8 @@ const EXEC_WRAPPER_FACT_SCHEMA = { type: 'object', required: ['present'], proper
 const REPO_DETECT_SCHEMA = {
   // Gates of this repo's stack whose `unless` globs matched a file or directory here.
   unlessMatched: REPO_UNLESS_SCHEMA,
+  // Root scripts that give a stack with no declared gates its fallback gate.
+  rootScripts: ROOT_SCRIPTS_SCHEMA,
   // Exec wrapper of the stack manifest: present = its marker file exists here, running = its running check succeeded,
   // dir = this repo's path relative to the marker's directory, for a wrapper with workdir.
   execWrapper: EXEC_WRAPPER_FACT_SCHEMA,
@@ -2509,6 +2798,8 @@ const REPO_DETECT_SCHEMA = {
   },
 }
 
+const ROOT_SCRIPTS_DETECT_RULE = 'ROOT SCRIPTS — for each repo report rootScripts {verifySh, makeTest}: verifySh is true when the repo root holds an executable verify.sh; makeTest is true when its root Makefile defines a `test` target. Check only with the Glob and Read tools; run nothing.'
+
 // Prints "<sha256> <file>" for each file: the canonical manifest hash (canonicalManifest + sha256), with node:crypto.
 const MANIFEST_HASH_COMMAND = `node -e 'const c=require("crypto"),f=require("fs");const j=(v)=>Array.isArray(v)?"["+v.map(j).join(",")+"]":v!==null&&typeof v=="object"?"{"+Object.keys(v).sort().map((k)=>JSON.stringify(k)+":"+j(v[k])).join(",")+"}":JSON.stringify(v);const s=(e)=>{if(e===null||typeof e!="object"||Array.isArray(e))return e;const{$schema,...r}=e;return r};for(const p of process.argv.slice(1)){const m=JSON.parse(f.readFileSync(p,"utf8"));console.log(c.createHash("sha256").update(j(Array.isArray(m)?m.map(s):s(m))).digest("hex"),p)}'`
 
@@ -2528,7 +2819,11 @@ function stackDiscoveryPrompt() {
   const hashRule = firstParty
     ? ` For a first-party location inside the project, hash the file first with \`${MANIFEST_HASH_COMMAND} <file>\`; when the hash equals the one listed for that add-on, return {source, sha256} and no raw. Expected hashes: ${firstParty}. A first-party location outside the project, or one whose hash differs or cannot be computed, returns raw like any other manifest.`
     : ''
-  return `STACK MANIFESTS — follow your stack discovery recipe and also return: stackManifests (one item per manifest you found: source as project:${HOST_STACKS_DIR}/<file>, user:${HOST_USER_STACKS_DIR}/<file> or plugin:<name>@<marketplace> (plugin:<name>@inline for a --plugin-dir plugin), raw = the file text, unmodified.${hashRule}), trustStore (the verbatim text of ${HOST_TRUST_STORE_DIR}/trusted-stacks.json, where <home> is the home directory your recipe reads from the OS user database, never $HOME or CLAUDE_CONFIG_DIR; null or omitted when the file is absent; null or omitted plus "trustStore unreadable" in discovery.errors when <home> cannot be resolved or the Read is refused or fails), and discovery {mode, method, errors}. Outside the project use only the Read and Glob tools, on literal absolute paths under the <config> directory and the ${HOST_TRUST_STORE_DIR} directory your recipe resolves: never cat, ls or find there, and no Bash command with a variable in braces.${workdirOutsideRule()} A refused read goes into discovery.errors ("trustStore unreadable", "user stacks unreadable", "plugin list unreadable") and is never treated as trusted. A repo that matches no catalog stack but matches a manifest's detect text takes that manifest's name as stack. For each repo and each gate of its stack that lists unless globs, add {gate, glob} to unlessMatched for every glob that matches a file or directory in that repo (${UNLESS_GLOB_RULE}). TRUST — run a discovered manifest's own commands (its running check, and test -e through its exec wrapper) only when its canonical sha256, computed with \`${MANIFEST_HASH_COMMAND} <file>\`, appears in the trustStore text you read; for any other manifest report only host-side reads (marker presence and unless matches). OVERLAY FACTS — for each such trusted manifest that declares extends: <key>, add to every repo of stack <key> an overlayFacts.<manifest name> object {execWrapper, reportedDevHosts, missingTools, unlessMatched}, answered for that manifest's own fields.${execWrapperDetectLine()}${gateGuardDetectLine()}
+  return `PROJECT SETTINGS — read ${HOST_SETTINGS_FILE} at the workspace root (the current directory) and at the root of each repo you detect, with the Read tool, skipping any that is absent. Return settings: one {path, raw} per file read, workspace first, with raw the unmodified text. Do not interpret the file.
+
+STACK MANIFESTS — follow your stack discovery recipe and also return: stackManifests (one item per manifest you found: source as project:${HOST_STACKS_DIR}/<file>, user:${HOST_USER_STACKS_DIR}/<file> or plugin:<name>@<marketplace> (plugin:<name>@inline for a --plugin-dir plugin), raw = the file text, unmodified.${hashRule}), trustStore (the verbatim text of ${HOST_TRUST_STORE_DIR}/trusted-stacks.json, where <home> is the home directory your recipe reads from the OS user database, never $HOME or CLAUDE_CONFIG_DIR; null or omitted when the file is absent; null or omitted plus "trustStore unreadable" in discovery.errors when <home> cannot be resolved or the Read is refused or fails), and discovery {mode, method, errors}. Outside the project use only the Read and Glob tools, on literal absolute paths under the <config> directory and the ${HOST_TRUST_STORE_DIR} directory your recipe resolves: never cat, ls or find there, and no Bash command with a variable in braces.${workdirOutsideRule()} A refused read goes into discovery.errors ("trustStore unreadable", "user stacks unreadable", "plugin list unreadable") and is never treated as trusted. A repo that matches no catalog stack but matches a manifest's detect text takes that manifest's name as stack. For each repo and each gate of its stack that lists unless globs, add {gate, glob} to unlessMatched for every glob that matches a file or directory in that repo (${UNLESS_GLOB_RULE}). TRUST — run a discovered manifest's own commands (its running check, and test -e through its exec wrapper) only when its canonical sha256, computed with \`${MANIFEST_HASH_COMMAND} <file>\`, appears in the trustStore text you read; for any other manifest report only host-side reads (marker presence and unless matches). OVERLAY FACTS — for each such trusted manifest that declares extends: <key>, add to every repo of stack <key> an overlayFacts.<manifest name> object {execWrapper, reportedDevHosts, missingTools, unlessMatched}, answered for that manifest's own fields.${execWrapperDetectLine()}${gateGuardDetectLine()}
+
+${ROOT_SCRIPTS_DETECT_RULE}
 
 ${REPO_PATH_RULE}`
 }
@@ -2614,6 +2909,7 @@ function resolveDetect(project, opts) {
   const merged = mergeOverlay(manifests, !storeRefused && data && typeof data.trustStore === 'string' ? data.trustStore : null)
   if (merged.storeUnreadable && !discovery.errors.includes('trustStore unreadable')) discovery.errors.push('trustStore unreadable')
   installOverlay(merged)
+  loadFileSettings(data ? data.settings : null)
 
   const stackOverlay = {
     discovery: { mode: discovery.mode, method: discovery.method, count: manifests.length, errors: discovery.errors },
@@ -2759,7 +3055,8 @@ function workBranchName(prefix, folder, key, fallback) {
 
 /**
  * Whether a branch is protected without a git call: a detached HEAD (""), main, master, develop,
- * release/*, or a name or glob the Prepare agent read from SDD_KIT_PROTECTED_BRANCHES. In a glob
+ * release/*, or a name or glob the Prepare agent read from SDD_KIT_PROTECTED_BRANCHES or the settings
+ * file's protectedBranches (added here without an agent call). In a glob
  * `*` matches any characters including "/" and `?` one character. The origin default branch is known
  * only inside the repo, so the agent reports it as `protected`.
  *
@@ -2772,7 +3069,8 @@ function workBranchName(prefix, folder, key, fallback) {
 function isProtectedBranch(branch, extra = []) {
   const b = String(branch || '').trim()
   if (b === '' || b === 'main' || b === 'master' || b === 'develop' || b.startsWith('release/')) return true
-  const globs = (Array.isArray(extra) ? extra : []).flatMap((entry) => String(entry ?? '').split(/[\s,]+/)).filter(Boolean)
+  const fromFile = typeof fileProtectedBranches === 'function' ? fileProtectedBranches() : []
+  const globs = [...(Array.isArray(extra) ? extra : []), ...fromFile].flatMap((entry) => String(entry ?? '').split(/[\s,]+/)).filter(Boolean)
   return globs.some((glob) => globRegExp(glob).test(b))
 }
 
@@ -2811,9 +3109,9 @@ function globRegExp(glob) {
 
 /**
  * Prompt text that defines a protected branch for an agent: the built-in set plus the names and globs
- * in the SDD_KIT_PROTECTED_BRANCHES environment variable (spaces or commas). The variable only adds branches.
+ * in the SDD_KIT_PROTECTED_BRANCHES environment variable (spaces or commas) and the protectedBranches of .claude/sdd-kit.json. Both only add branches.
  */
-const PROTECTED_BRANCH_RULE = 'The branch is protected when HEAD is detached, or it is main, master, develop, release/<anything>, or the default branch. It is also protected when it matches a name or glob in the output of printenv SDD_KIT_PROTECTED_BRANCHES (entries split on spaces or commas, blanks ignored, * matches any characters including /; empty or unset adds nothing)'
+const PROTECTED_BRANCH_RULE = `The branch is protected when HEAD is detached, or it is main, master, develop, release/<anything>, or the default branch. It is also protected when it matches a name or glob in the protectedBranches list of ${HOST_SETTINGS_FILE} (when that file exists) or in the output of printenv SDD_KIT_PROTECTED_BRANCHES (entries split on spaces or commas, blanks ignored, * matches any characters including /; empty or unset adds nothing)`
 
 /**
  * The feature branch of ship-feature.
@@ -3057,6 +3355,10 @@ function cleanRepoFields(r, stack, declined) {
   if (hasOwn(r, 'conventions')) out.conventions = ownStack ? safeTexts(r.conventions, `Conventions for ${where}`) : []
   if (hasOwn(r, 'warnings')) out.warnings = safeTexts(r.warnings, `Warnings for ${where}`)
   if (hasOwn(r, 'unlessMatched')) out.unlessMatched = declaredUnless(stack, r.unlessMatched)
+  if (r.rootScripts && typeof r.rootScripts === 'object') {
+    out.rootScripts = {}
+    for (const flag of ['verifySh', 'makeTest']) if (typeof r.rootScripts[flag] === 'boolean') out.rootScripts[flag] = r.rootScripts[flag]
+  }
   if (hasOwn(r, 'missingTools')) out.missingTools = declaredGateNames(stack, r.missingTools, 'requires')
   if (hasOwn(r, 'missingRequires')) out.missingRequires = declaredMissingRequires(stack, r.missingRequires)
   if (hasOwn(r, 'mutatingGates')) out.mutatingGates = declaredGateNames(stack, r.mutatingGates, 'lintFix')
@@ -3239,7 +3541,8 @@ function gateCommandsFor(repo) {
   if (hasOwn(OVERLAY_META, repo.stack)) {
     if (isUntrustedStack(repo.stack)) return []
     const pm = packageManagerFor(repo)
-    return STACKS[repo.stack].gates.map((g) => ({ name: g.name, command: fillPackageManager(g.command, pm) }))
+    const declared = STACKS[repo.stack].gates.map((g) => ({ name: g.name, command: fillPackageManager(g.command, pm) }))
+    return declared.length ? declared : rootScriptGates(repo)
   }
   const reported = (Array.isArray(repo.gateCommands) ? repo.gateCommands : []).filter((g) => g && typeof g === 'object')
   if (repo.stack !== 'other') return catalogGateCommands(repo, reported)
@@ -3248,7 +3551,44 @@ function gateCommandsFor(repo) {
     const gate = templateGateCommand(g)
     if (gate && !out.some((k) => k.command === gate.command)) out.push(gate)
   }
-  return out
+  const hasTestGate = out.some((g) => /^(test|test:.*)$/.test(g.script || ''))
+  return hasTestGate ? out : [...out, ...rootScriptGates(repo)]
+}
+
+/**
+ * The fallback test gate of a repo whose stack declares no gates and reported none from a template: the
+ * root verify.sh, else `make test` when the root Makefile defines that target. The commands are fixed text;
+ * Detect only says which of them exists. Only where toolingFallbackAllowed: never for an overlay stack, a
+ * declined stack, or any run that rejected, ignored or distrusted a manifest.
+ * @param {{ rootScripts?: { verifySh?: boolean, makeTest?: boolean } }} repo
+ * @returns {{ name: string, command: string, kind: string }[]} zero or one gate
+ */
+function rootScriptGates(repo) {
+  if (!toolingFallbackAllowed(repo)) return []
+  const found = repo.rootScripts || {}
+  if (found.verifySh === true) return [{ name: 'verify.sh', command: './verify.sh', kind: 'test' }]
+  if (found.makeTest === true) return [{ name: 'make test', command: 'make test', kind: 'test' }]
+  return []
+}
+
+/**
+ * True when the stack's own manifest declares debug patterns. A stack without an entry, an untrusted overlay
+ * and the catch-all `other` use the generic list, whose matches are advisory.
+ * @param {string} stack
+ * @returns {boolean}
+ */
+function hasOwnDebugPatterns(stack) {
+  return stack !== 'other' && hasOwn(STACKS, stack) && !isUntrustedStack(stack) && STACKS[stack].debugPatterns.length > 0
+}
+
+/**
+ * What a gate prompt says to do with debug-scan matches: fail the gate for a stack with its own patterns,
+ * warn in the report for one on the generic list.
+ * @param {string} stack
+ * @returns {string} the sentence tail after "grep ... (exclude tests)"
+ */
+function debugScanOutcomeFor(stack) {
+  return hasOwnDebugPatterns(stack) ? 'fail if found' : 'report matches as a warning in the report, never a failing gate (pass the gate)'
 }
 
 /**
@@ -3587,6 +3927,43 @@ function gatePlanFor(repo) {
   return { untrusted: false, declined: false, run, fixed }
 }
 
+// Where gate agents write each gate's full output, relative to the repo, and how much of a failure reaches `details`.
+const GATE_LOG_DIR = '.ai/logs/gates'
+const GATE_DETAIL_LINES = 40
+
+/**
+ * The log-file instructions of a gate prompt: the full output goes to a log under GATE_LOG_DIR (whose
+ * .gitignore keeps it out of commits), and `details` stays short.
+ * @param {string} label the gate run label (for example "gates:backend"); characters outside [A-Za-z0-9._-] become "-"
+ * @returns {string}
+ * @example
+ * gateLogRules('gates:backend') // -> '... .ai/logs/gates/gates-backend-<gate name>.log ...'
+ */
+function gateLogRules(label) {
+  const run = String(label || 'gates').replace(/[^A-Za-z0-9._-]/g, '-')
+  return `Gate logs: before the first log, create ${GATE_LOG_DIR}/ in the repo and write a .gitignore containing exactly "*" inside it. Write each gate's full output to ${GATE_LOG_DIR}/${run}-<gate name>.log (gate name with characters outside [A-Za-z0-9._-] replaced by "-"). For a failing gate, details is "failed: <the failing test or rule names, comma-separated, at most 20>", then "log: ${GATE_LOG_DIR}/<file>.log", then the last ${GATE_DETAIL_LINES} lines of the output. For a passing gate, leave details empty or omit it. Skip and unreachable gates keep their one-line reason. Never put more than ${GATE_DETAIL_LINES} output lines in details.`
+}
+
+/**
+ * Enforces the gate `details` contract on one gate the agent reported: empty for a pass; for a failure the
+ * `failed:` and `log:` header lines (`failed: (see log)` when long output carries no names) plus the last GATE_DETAIL_LINES other lines; skip and unreachable keep their reason.
+ * @param {object} g a gate as the agent reported it
+ * @returns {object} the gate with `details` bounded
+ */
+function boundGateDetails(g) {
+  if (!g || typeof g !== 'object') return g
+  if (g.status === 'pass') return { ...g, details: '' }
+  if (g.status !== 'fail') return g
+  const lines = String(g.details || '').split('\n')
+  const failedAt = lines.findIndex((l) => /^failed:/.test(l))
+  const logAt = lines.findIndex((l) => /^log:/.test(l))
+  const body = lines.filter((_, i) => i !== failedAt && i !== logAt)
+  // Cut output with no names header would lose every failing name, so point the reader at the log.
+  const failedLine = failedAt >= 0 ? lines[failedAt] : body.length > GATE_DETAIL_LINES ? 'failed: (see log)' : null
+  const header = [failedLine, logAt >= 0 ? lines[logAt] : null].filter((l) => l !== null)
+  return { ...g, details: [...header, ...body.slice(-GATE_DETAIL_LINES)].join('\n') }
+}
+
 /**
  * Runs one repo's gates through an agent, resolving skipped and untrusted gates in the script.
  * Side effect: records each gate's trusted plan command in GATE_PLAN_COMMANDS, keyed by repo.path, which
@@ -3601,13 +3978,13 @@ async function runRepoGates(repo, instructionsFor, runOpts) {
   const plan = gatePlanFor(repo)
   if (plan.untrusted || plan.declined) return { repo: repo.path, gates: plan.fixed, allPassed: false }
   if (!plan.run.length && plan.fixed.length) return { repo: repo.path, gates: plan.fixed, allPassed: false }
-  const result = await runAgent(instructionsFor({ ...repo, gateCommands: plan.run }), runOpts)
+  const result = await runAgent(instructionsFor({ ...repo, gateCommands: plan.run, gateLabel: runOpts.label }), runOpts)
   if (!result) return result
   const wrapper = execWrapperFor(repo)
   const wrapped = new Set(plan.run.filter((g) => g.wrapped).map((g) => g.name))
   const commands = new Map(plan.run.map((g) => [g.name, g.command]))
   commands.forEach((command, name) => GATE_PLAN_COMMANDS.set(gatePlanKey(repo.path, name), command))
-  const reported = (result.gates || []).map((g) => {
+  const reported = (result.gates || []).map(boundGateDetails).map((g) => {
     // A failing or unreachable gate also carries its trusted command on the gate itself.
     const { command: _agentCommand, ...own } = g || {}
     const withCommand = g && (g.status === 'fail' || g.status === 'unreachable') && commands.has(g.name) ? { ...own, command: commands.get(g.name) } : own
@@ -3915,6 +4292,23 @@ function baseEntry(repo, raw, roots) {
 }
 
 /**
+ * Asks once more for the content hashes a base entry is missing. A dirty file without a base hash later counts as
+ * changed by the run, so every hashable dirty path needs one.
+ * @param {{ path: string, role: string }} repo
+ * @param {{ sha?: string, dirty?: string[], hashes?: Record<string, string> }} entry an accepted base entry; extended in place
+ * @param {(prompt: string, repo: object) => Promise<object|null>} run
+ * @returns {Promise<object>} the same entry
+ */
+async function completeBaseHashes(repo, entry, run) {
+  const missing = entry.sha ? entry.dirty.filter(isHashablePath).filter((f) => !hasOwn(entry.hashes || {}, f)) : []
+  if (!missing.length) return entry
+  const again = await run(`Record the starting point of the ${repo.role} repo at "${repo.path}". Use Bash. Change nothing.\nThe content hashes of the already-changed files are missing. Return sha = ${entry.sha}, dirty = the same list as before, and hashes for these paths:\n1.${hashStepText(repo.path, missing).replace(/^ +/, ' ')}Return sha, dirty and hashes.`, repo)
+  const more = again ? acceptHashes(again.hashes) : {}
+  if (Object.keys(more).length) entry.hashes = { ...(entry.hashes || {}), ...more }
+  return entry
+}
+
+/**
  * Records the base revision of every repo. A repo with tracked !== true has no git history to diff
  * against: it is recorded as skipped and the run goes on. A rejected sha is recorded as skipped too.
  * @param {Array<{ path: string, role: string, tracked?: boolean }>} repoList
@@ -3925,14 +4319,7 @@ async function recordBases(repoList, opts) {
   return Promise.all(repoList.map(async (repo) => {
     if (repo.tracked !== true || !isRepoPath(repo.path, opts.roots)) return baseEntry(repo, null, opts.roots)
     const raw = await opts.run(`Record the starting point of the ${repo.role} repo at "${repo.path}". Use Bash. Change nothing.\n1. ${baseStepText(repo.path)}\nReturn sha, dirty and hashes.`, repo)
-    const entry = baseEntry(repo, raw, opts.roots)
-    // A dirty file without a base hash later counts as changed by the run, so missing hashes are asked for once more.
-    const missing = entry.sha ? entry.dirty.filter(isHashablePath).filter((f) => !hasOwn(entry.hashes || {}, f)) : []
-    if (!missing.length) return entry
-    const again = await opts.run(`Record the starting point of the ${repo.role} repo at "${repo.path}". Use Bash. Change nothing.\nThe content hashes of the already-changed files are missing. Return sha = ${entry.sha}, dirty = the same list as before, and hashes for these paths:\n1.${hashStepText(repo.path, missing).replace(/^ +/, ' ')}Return sha, dirty and hashes.`, repo)
-    const more = again ? acceptHashes(again.hashes) : {}
-    if (Object.keys(more).length) entry.hashes = { ...(entry.hashes || {}), ...more }
-    return entry
+    return completeBaseHashes(repo, baseEntry(repo, raw, opts.roots), opts.run)
   }))
 }
 
@@ -3993,11 +4380,12 @@ function acceptChanged(raw, base) {
  * @returns {Promise<Array<{ repo: string, role: string, files: string[], source: 'git'|'reported' }>>}
  */
 async function collectChanged(repoList, bases, opts) {
+  const attemptLine = opts.attempt ? `\nAttempt ${opts.attempt}: read the current tree now; never reuse an earlier answer.` : ''
   return Promise.all(repoList.map(async (repo) => {
     const base = bases.find((b) => b.repo === repo.path)
     const fallback = { repo: repo.path, role: repo.role, files: opts.reported(repo), source: 'reported' }
     if (repo.tracked !== true || !isRepoPath(repo.path, opts.roots) || !base || !isCommitSha(base.sha)) return fallback
-    const raw = await opts.run(`List what changed in the ${repo.role} repo at "${repo.path}" since the run started. Use Bash. Change nothing.\n1. ${changedStepText(repo.path, base.sha, Object.keys(base.hashes || {}))}\nReturn files and hashes.`, repo)
+    const raw = await opts.run(`List what changed in the ${repo.role} repo at "${repo.path}" since the run started. Use Bash. Change nothing.\n1. ${changedStepText(repo.path, base.sha, Object.keys(base.hashes || {}))}\nReturn files and hashes.${attemptLine}`, repo)
     const files = acceptChanged(raw, base)
     return files ? { repo: repo.path, role: repo.role, files, source: 'git' } : fallback
   }))
@@ -4312,10 +4700,11 @@ async function reviewDiff({ subject, repos, bases, changed, models, phase = 'Rev
   const deepRun = riskScope.length ? runDeepSecurity({ subject, riskScope, bases, changed, models, phase, verify, maxFindings }) : Promise.resolve({ unavailable: false, reviewed: [] })
   const reviewed = await parallel(dims.map((dim) => async () => {
     const review = await runAgent(
-      `Adversarially review the changes for ${subject} on the ${dim.key} dimension. Look specifically for: ${dim.prompt}.
+      `Adversarially review the changes for ${subject}.
 Read the changes from git, per repo:
 ${reviewDiffLines(repos, bases, changed)}${context ? `\n${context}` : ''}
-Question every pattern — do not assume correctness. Report concrete findings only, with file and line where possible. ${EXCERPT_RULE}${dim.key === 'security' ? `\n${securityReviewText(repos)}` : ''}`,
+Question every pattern — do not assume correctness. Report concrete findings only, with file and line where possible. ${EXCERPT_RULE}
+Review dimension: ${dim.key}. Look specifically for: ${dim.prompt}.${dim.key === 'security' ? `\n${securityReviewText(repos)}` : ''}`,
       { label: `review:${dim.key}`, phase, schema: schemaFor(dim), ...(dim.key === 'security' ? { agentType: SECURITY_AGENT } : {}), ...models.review }
     )
     if (!review) {
@@ -5086,12 +5475,18 @@ const MODELS = phaseModels({
 })
 const DEFAULT_MAX_AGENTS = 120
 const QUICK_MAX_AGENTS = 60
+const QUICK_SMALL_MAX_AGENTS = 30
 const DEFAULT_MAX_FINDINGS = 8
 const QUICK_MAX_FINDINGS = 4
 const capIssues = [
   ...setAgentCap(args && typeof args === 'object' ? args.maxAgents : undefined, args && typeof args === 'object' && args.profile === 'quick' ? QUICK_MAX_AGENTS : DEFAULT_MAX_AGENTS),
   ...setReviewArgs(args && typeof args === 'object' ? args.maxFindings : undefined, args && typeof args === 'object' ? args.profile : undefined, args && typeof args === 'object' && args.profile === 'quick' ? QUICK_MAX_FINDINGS : DEFAULT_MAX_FINDINGS, ['quick', 'standard']),
 ]
+const ATTEMPT_ARG = args && typeof args === 'object' ? args.attempt : undefined
+if (ATTEMPT_ARG !== undefined && ATTEMPT_ARG !== null && !(Number.isInteger(ATTEMPT_ARG) && ATTEMPT_ARG >= 1)) {
+  capIssues.push('args.attempt must be an integer of 1 or more. Fix: pass a whole number, or leave it out for the default of 1')
+}
+const ATTEMPT = Number.isInteger(ATTEMPT_ARG) && ATTEMPT_ARG >= 1 ? ATTEMPT_ARG : 1
 if (capIssues.length) {
   const error = capIssues.join('; ')
   log(`ship-feature: invalid args. ${error}`)
@@ -5142,15 +5537,15 @@ let allowDraftUsed = false
 // Browser acceptance leaves an E2E regression test. Default: on when the frontend
 // stack declares e2e and the repo has its config file (decided after Detect).
 const e2eArg = isObj && typeof args.e2e === 'boolean' ? args.e2e : null
-const PROFILE = args && typeof args === 'object' && args.profile === 'quick' ? 'quick' : 'standard'
+let PROFILE = args && typeof args === 'object' && args.profile === 'quick' ? 'quick' : 'standard'
 // The caller's args, read key by key, as a relaunch call repeats them.
 const callerArgs = typeof args === 'string' ? args : !isObj ? {} : {
   spec: args.spec, feature: args.feature, repos: args.repos, url: args.url, ticket: args.ticket,
   allowDraft: args.allowDraft, e2e: args.e2e, profile: args.profile, maxAgents: args.maxAgents,
   maxFindings: args.maxFindings, answers: args.answers, models: args.models,
 }
-const CONVERGE_ROUNDS = PROFILE === 'quick' ? 1 : 2
-const FIX_ROUNDS = PROFILE === 'quick' ? 1 : 2
+let CONVERGE_ROUNDS = PROFILE === 'quick' ? 1 : 2
+let FIX_ROUNDS = PROFILE === 'quick' ? 1 : 2
 
 if (specArg && !specRef) {
   const error = 'spec reference is not a folder name or id. Fix: pass the folder name or id, e.g. { spec: "20261018-1430" }'
@@ -5378,6 +5773,8 @@ const SPEC_LOAD_SCHEMA = {
     traceLines: { type: 'array', items: { type: 'string' } },
     // Frontmatter ticket key, empty when absent; it names the feature branch.
     ticket: { type: 'string' },
+    // Frontmatter size (XS, S, M, L or XL), empty when absent; a quick run scales its review by it.
+    size: { type: 'string' },
     // Items under "In scope" and "Out of scope" in spec-lite.md; converge judges gaps against them.
     inScope: { type: 'array', items: { type: 'string' } },
     outOfScope: { type: 'array', items: { type: 'string' } },
@@ -5400,7 +5797,7 @@ const SPEC_LOAD_SCHEMA = {
 // One Prepare call per repo: the branch it left (empty for a detached HEAD) and the one it is on now.
 const PREPARE_SCHEMA = {
   type: 'object',
-  required: ['branch', 'created', 'previousBranch', 'statusFlipped'],
+  required: ['branch', 'created', 'previousBranch', 'statusFlipped', 'hashes'],
   properties: {
     branch: { type: 'string' },
     created: { type: 'boolean' },
@@ -5410,6 +5807,7 @@ const PREPARE_SCHEMA = {
     extraProtected: { type: 'array', items: { type: 'string' } },
     sha: { type: 'string' },
     dirty: { type: 'array', items: { type: 'string' } },
+    hashes: HASHES_SCHEMA,
     // git's message when the switch failed; absent otherwise.
     error: { type: 'string' },
   },
@@ -5761,7 +6159,7 @@ const GATES_SCHEMA = {
           name: { type: 'string' },
           // 'unreachable' = tooling could not run (NOT a pass); never treat as green.
           status: { type: 'string', enum: ['pass', 'fail', 'skip', 'unreachable'] },
-          details: { type: 'string', description: 'Failing output. Never quote a secret value: give only its id, file and rule' },
+          details: { type: 'string', description: 'Failing gate only: failing names, the log path and the last 40 output lines; empty for a pass. Never quote a secret value: give only its id, file and rule' },
           // Repo-relative files with a violation, reported for a failing lint or format gate.
           files: { type: 'array', items: { type: 'string' } },
           // Stable ids of what failed (test names, file:rule for lint and types, advisory or secret ids); the baseline comparison keys on them.
@@ -5785,10 +6183,11 @@ const FIX_SCHEMA = {
 
 const RULE_VERDICTS = ['enforced', 'violated', 'not-applicable']
 
+// One reply schema for every non-security reviewer when a rule set exists, so the dimension prompts share one prefix and one set of options; only the business-rules prompt asks for verdicts.
 const RULE_REVIEW_SCHEMA = {
-  type: 'object',
-  required: ['verdicts'],
+  ...FINDINGS_SCHEMA,
   properties: {
+    ...FINDINGS_SCHEMA.properties,
     verdicts: {
       type: 'array',
       items: {
@@ -5927,7 +6326,22 @@ ${stackDiscoveryPrompt()}`,
 )
 
 const project = detection.project
-const { list: repos, stackOverlay, untrusted: untrustedManifests } = resolveDetect(project, { failure: detection.failure, roots: repoHints })
+const { list: detectedRepos, stackOverlay, untrusted: untrustedManifests } = resolveDetect(project, { failure: detection.failure, roots: repoHints })
+// Precedence: run argument, then .claude/sdd-kit.json, then the built-in default.
+const runConfig = runSettings(isObj ? args : undefined)
+const repos = !repoHints && runConfig.repos.source !== 'default' && runConfig.repos.source !== 'argument' ? applyFileRepos(detectedRepos, runConfig.repos.value) : detectedRepos
+if (runConfig.profile.source !== 'argument' && runConfig.profile.value !== PROFILE) {
+  PROFILE = runConfig.profile.value
+  CONVERGE_ROUNDS = PROFILE === 'quick' ? 1 : 2
+  FIX_ROUNDS = PROFILE === 'quick' ? 1 : 2
+}
+if (runConfig.maxAgents.source !== 'argument' && (runConfig.maxAgents.source !== 'default' || PROFILE !== 'standard')) {
+  const fileCap = runConfig.maxAgents.source === 'default' ? undefined : runConfig.maxAgents.value
+  setAgentCap(fileCap, PROFILE === 'quick' ? QUICK_MAX_AGENTS : DEFAULT_MAX_AGENTS)
+}
+if (runConfig.profile.source === SETTINGS_FILE) {
+  setReviewArgs(args && typeof args === 'object' ? args.maxFindings : undefined, PROFILE, PROFILE === 'quick' ? QUICK_MAX_FINDINGS : DEFAULT_MAX_FINDINGS, ['quick', 'standard'])
+}
 const crossRepo = !!(project && project.crossRepo) || repos.length > 1
 const frontendRepo = repos.find(isFrontendRepo)
 const primaryRepo = repos.find((r) => r.role === 'backend' || r.role === 'fullstack') || repos[0]
@@ -5974,8 +6388,9 @@ function gateInstructionsFor(repo) {
   return `Run the detected quality gates for the ${repo.role} repo (${repo.stack}) located at "${repo.path}". cd into it first.
 Gates to run (run each; if its tool is genuinely absent mark status "skip"; if the tool exists but cannot run — missing deps, broken env — mark status "unreachable", NEVER "pass"):
 ${cmds || noGatesLine(repo)}
-- Debug scan: grep for stray ${debugScanFor(repo.stack)} in ${sourceDirsFor(repo.stack)} (exclude tests) -> fail if found.${buildGateGuardFor(repo, gateDevUrlFor(repo, frontends.targets, devUrl || 'the dev server URL'))}
-Report each gate as pass/fail/skip/unreachable with failing output captured in details. For a failing lint or format gate, list in files every repo-relative file it reports a violation in. Set allPassed=true only if every gate is pass or skip. Set repo="${repo.path}". Do not fix anything here.`
+- Debug scan: grep for stray ${debugScanFor(repo.stack)} in ${sourceDirsFor(repo.stack)} (exclude tests) -> ${debugScanOutcomeFor(repo.stack)}.${buildGateGuardFor(repo, gateDevUrlFor(repo, frontends.targets, devUrl || 'the dev server URL'))}
+${gateLogRules(repo.gateLabel)}
+Report each gate as pass/fail/skip/unreachable. For a failing lint or format gate, list in files every repo-relative file it reports a violation in. Set allPassed=true only if every gate is pass or skip. Set repo="${repo.path}". Do not fix anything here.`
 }
 
 // The files this run changed, per repo path: what Build, gap-build and Fix agents report, repo-relative,
@@ -6056,6 +6471,8 @@ let specTaskLines = []
 let specTraceLines = []
 // Frontmatter status and ticket of a loaded spec; Prepare flips "approved" and names the branch from the ticket.
 let specStatus = null
+let specSize = ''
+let quickSmall = false
 let specTicket = ticket
 // The business rules the spec cites or ships: { id, text, source }. Empty means no business-rules handling at all.
 let ruleSet = []
@@ -6091,7 +6508,7 @@ if (specRef) {
    awk '{l=$0; o=""; while (l != "") { if (c) { i=index(l, "-->"); if (!i) l=""; else { l=substr(l, i+3); c=0; o=o " " } } else { i=index(l, "<!--"); if (!i) { o=o l; l="" } else { o=o substr(l, 1, i-1) " "; l=substr(l, i+4); c=1 } } } if (o ~ /^- \\[[ xX]\\] [0-9]+\\./) print o}' tasks.md
    Return every printed line verbatim and in order as taskLines. When tasks-archive.md exists, run the same command on it and return its lines as archiveLines; otherwise archiveLines is []. Also return the data rows of the "## Traceability" table of tasks.md (lines starting with "|" that name an AC, MNC or NFR id; not the header or separator) verbatim as traceLines; [] when absent. Never return the text of either file. Owner gates (tasks titled "Gate: ...") and manual tasks ("Manual: ...") are decided from taskLines by the workflow; never tick, skip or reorder one.
 4. Parse only the unchecked tasks of tasks.md: integer id, title, any "Verify:" criterion, a stack tag if present and the "Covers:" ids. Return no task bodies.
-Return found, specId (the folder name), the relative specFolder, taskLines, archiveLines, status (as read), ticket, type, openQuestions, acceptanceCriteria, mustNotChange, inScope, outOfScope, boundaries (the Always, Ask first and Never items of the "Boundaries" section as always, askFirst and never; empty lists when absent), brs (the ids in the frontmatter \`brs\` list; empty when absent), businessRulesFile (true when business-rules.md exists in the spec folder), nfrs, conventions, and the unchecked tasks.`,
+Return found, specId (the folder name), the relative specFolder, taskLines, archiveLines, status (as read), ticket, type, size (the frontmatter size as written, empty when absent), openQuestions, acceptanceCriteria, mustNotChange, inScope, outOfScope, boundaries (the Always, Ask first and Never items of the "Boundaries" section as always, askFirst and never; empty lists when absent), brs (the ids in the frontmatter \`brs\` list; empty when absent), businessRulesFile (true when business-rules.md exists in the spec folder), nfrs, conventions, and the unchecked tasks.`,
     { phase: 'Spec', schema: SPEC_LOAD_SCHEMA, agentType: 'code-explorer', ...MODELS.spec }
   )
   if (hostAborted()) return hostAbortResult({ notRun: tasks.map((t) => t.id), assurance: trustLedger })
@@ -6177,6 +6594,10 @@ Return found, specId (the folder name), the relative specFolder, taskLines, arch
   specFolder = loaded.specFolder
   specStatus = String(loaded.status || '').trim()
   specTicket = String(loaded.ticket || '').trim()
+  specSize = String(loaded.size || '').trim().toUpperCase()
+  // A quick run of an XS or S spec caps at 30 agents from here on, unless the caller or the settings file set maxAgents.
+  quickSmall = PROFILE === 'quick' && (specSize === 'XS' || specSize === 'S')
+  if (quickSmall) setAgentCap(runConfig.maxAgents.source !== 'default' ? runConfig.maxAgents.value : undefined, QUICK_SMALL_MAX_AGENTS)
   slice = loaded.slice || null
   if ((loaded.conventions || []).length) invConventions = loaded.conventions
   const ruleIds = (loaded.brs || []).map(String)
@@ -6459,6 +6880,10 @@ if (prepareTargets.some((t) => t.switchBranch) && !branchName) {
   return { specRef, specId, error, ...askResult(), agentCap: agentCapResult(), assurance: stopLedger('branch', 'fail', error) }
 }
 
+function prepareAttemptLine() {
+  return `Attempt ${ATTEMPT}: read the current tree and record the base now; never reuse an earlier answer.`
+}
+
 function preparePrompt(t) {
   const dir = t.repo.path
   const steps = []
@@ -6479,7 +6904,8 @@ function preparePrompt(t) {
     : 'Status. Edit no file. statusFlipped = false.')
   return `Prepare the ${t.repo.role} repo at "${dir}" for this run. Use Bash. Commit nothing, push nothing, fetch nothing.
 ${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}
-Return branch, previousBranch, created, protected, extraProtected, sha, dirty, statusFlipped, and error only when the switch failed.`
+Return branch, previousBranch, created, protected, extraProtected, sha, dirty, hashes, statusFlipped, and error only when the switch failed.
+${prepareAttemptLine()}`
 }
 
 if (prepareTargets.length) {
@@ -6515,10 +6941,12 @@ if (prepareTargets.length) {
     return { specRef, specId, error: stop, branches, ...askResult(), agentCap: agentCapResult(), assurance: stopLedger('branch', 'fail', stop) }
   }
   const roots = callerRoots(repoHints)
-  baseRevisions = repos.map((repo) => {
+  baseRevisions = await Promise.all(repos.map(async (repo) => {
     const i = prepareTargets.findIndex((t) => normalRepoPath(t.repo.path) === normalRepoPath(repo.path))
-    return baseEntry(repo, i >= 0 ? prepared[i] : null, roots)
-  })
+    const entry = baseEntry(repo, i >= 0 ? prepared[i] : null, roots)
+    if (!entry.sha) return entry
+    return completeBaseHashes(repo, entry, (prompt) => runAgent(`${prompt}\n${prepareAttemptLine()}`, { phase: 'Prepare', label: `prepare-hashes:${repo.role}`, schema: BASE_SCHEMA, ...MODELS.prepare }))
+  }))
   logBases(baseRevisions)
 }
 
@@ -6554,6 +6982,7 @@ Approach: ${task.approach || '(derive from the spec and surrounding code)'}
 ${task.verify ? `Verify: ${task.verify}` : ''}
 ${(task.covers || []).length ? `Covers: ${task.covers.join(', ')} — name the test after the criterion so the tasks.md Traceability row can point at it.` : ''}
 ${task.files && task.files.length ? `Likely files: ${task.files.join(', ')}` : ''}
+Run only the test files you wrote or changed for this task, by passing their paths to the stack's test command (the gate's test command followed by each file path). Do not run the full suite; Gates runs it once.
 ${priorContext}
 ${specContextFor(task)}
 ${Object.keys(ANSWERS_ARG).length ? `Answers the owner gave (question id to answer): ${JSON.stringify(ANSWERS_ARG)}` : ''}${rulesNote(task)}
@@ -6585,8 +7014,9 @@ function contractSyncInstructions() {
   const routeList = routeListCommandFor(backendRepo.stack)
   return `Run the contract-sync gate, which compares the backend's routes with the endpoints the frontend calls.
 Command: ${contractSync.command} — run it in "${contractSync.repo}".${routeList ? ` If it needs the backend route list and is not configured to fetch it, generate it with \`${routeList} > /tmp/route-list.json\` in "${backendRepo.path}" and pass --routes-file /tmp/route-list.json.` : ''}
-Exit 0 = pass. Exit 1 = drift = fail: put every finding (missing-in-backend, method-mismatch, and unused-by-frontend when strict) in details. Exit 2 = bad input = unreachable, NEVER pass.
-Report exactly one gate named "contract-sync"; set repo="${contractSync.repo}" and allPassed accordingly. Do not fix anything here.`
+Exit 0 = pass. Exit 1 = drift = fail (missing-in-backend, method-mismatch, and unused-by-frontend when strict). Exit 2 = bad input = unreachable, NEVER pass.
+Report exactly one gate named "contract-sync"; set repo="${contractSync.repo}" and allPassed accordingly. Do not fix anything here.
+${gateLogRules('gates:contract-sync')}`
 }
 // The gate results of the run before any code is written; later failures that match them are pre-existing.
 let gateBaseline = null
@@ -6598,7 +7028,10 @@ async function runGates({ takingBaseline = false } = {}) {
     const details = contractSync.command ? `${NOT_RUN_DECLINED}: a repo's stack comes from a declined manifest)` : `${NOT_RUN_DECLINED}: the contract-sync command Detect reported is not allowlisted)`
     extraJobs.push(async () => ({ repo: contractSync.repo, gates: [{ name: 'contract-sync', status: 'unreachable', details }], allPassed: false }))
   } else if (contractSync) {
-    extraJobs.push(() => runAgent(contractSyncInstructions(), { label: 'gates:contract-sync', phase: 'Gates', schema: GATES_SCHEMA, ...MODELS.gatesFix }))
+    extraJobs.push(async () => {
+      const result = await runAgent(contractSyncInstructions(), { label: 'gates:contract-sync', phase: 'Gates', schema: GATES_SCHEMA, ...MODELS.gatesFix })
+      return result ? { ...result, gates: (result.gates || []).map(boundGateDetails) } : result
+    })
   }
   return runGateSet({
     repos,
@@ -6673,7 +7106,10 @@ The owner answered the question an earlier run raised about a failing guard (Q-g
     log(`Guard: ${error}`)
     if (question) askedQuestions.push(question)
     const guardLedger = stopLedger('guard-tests', status, error)
-    return { specRef, specId, error, guardFailed: true, recommendation: assuranceVerdict(guardLedger, { ship: 'SHIP', hold: 'FIX-FIRST', blocked: 'BLOCKED' }), ...askResult(), agentCap: agentCapResult(), assurance: guardLedger }
+    // A resumed run carries a higher attempt, so the guard check reads the current tree instead of replaying its earlier answer.
+    const guardOverrides = specId ? { spec: specId, attempt: ATTEMPT + 1 } : { attempt: ATTEMPT + 1 }
+    const guardResume = resumeCall('ship-feature', relaunchArgs(callerArgs, guardOverrides, 'feature'))
+    return { specRef, specId, error, guardFailed: true, resume: guardResume, next: guardResume, recommendation: assuranceVerdict(guardLedger, { ship: 'SHIP', hold: 'FIX-FIRST', blocked: 'BLOCKED' }), ...askResult(), agentCap: agentCapResult(), assurance: guardLedger }
   }
   const guardNotes = guard && guard.notes ? String(guard.notes).replace(/\s+/g, ' ').trim().slice(0, 400) : ''
   // No result and an owner step say nothing about the code, so neither is reported as a failing guard.
@@ -6684,6 +7120,7 @@ The owner answered the question an earlier run raised about a failing guard (Q-g
   const [guardFound] = await collectChanged([guardRepo], baseRevisions, {
     roots: callerRoots(repoHints),
     reported: () => [],
+    attempt: ATTEMPT,
     run: (prompt) => runAgent(prompt, { phase: 'Build', label: 'guard-changed-files', schema: CHANGED_SCHEMA, ...MODELS.prepare }),
   })
   if (hostAborted()) return hostAbortResult({ notRun: tasks.map((t) => t.id), assurance: trustLedger })
@@ -6691,7 +7128,17 @@ The owner answered the question an earlier run raised about a failing guard (Q-g
   const guardTestPaths = testPathMatchers((extrasFor(guardRepo.stack).testIntegrity || {}).testPaths)
   const guardGitFiles = guardFound && guardFound.source === 'git' ? guardFound.files : []
   if (guardFound && guardFound.source !== 'git') log(`Guard: ${guardRepo.role} has no git base; the guard step's own report of what it changed is not checked again`)
-  const guardProduction = guardGitFiles.filter((f) => !guardTestFiles.some((t) => sameFile(t, f)) && !guardTestPaths.some((re) => re.test(f)))
+  // A path that was dirty at Base with no content hash (a directory, or a hash the retry could not get) cannot be told
+  // apart from the guard step's own change, so it counts as pre-existing and is listed as an assumption.
+  const guardBase = baseRevisions.find((b) => b.repo === guardRepo.path) || {}
+  const unhashedAtBase = (guardBase.dirty || []).map(normalFile).filter((f) => f && !hasOwn(guardBase.hashes || {}, f))
+  const wasUnhashed = (f) => unhashedAtBase.some((d) => d === f || (d.endsWith('/') && f.startsWith(d)))
+  const guardPreExisting = guardGitFiles.filter(wasUnhashed)
+  if (guardPreExisting.length) {
+    const shown = guardPreExisting.slice(0, 10).join(', ')
+    assumptions.push({ id: 'GUARD-A1', source: 'guard:base', text: `Treated as already changed before the run, so not counted against the guard step (no content hash at Base): ${shown}${guardPreExisting.length > 10 ? `, and ${guardPreExisting.length - 10} more` : ''}` })
+  }
+  const guardProduction = guardGitFiles.filter((f) => !wasUnhashed(f) && !guardTestFiles.some((t) => sameFile(t, f)) && !guardTestPaths.some((re) => re.test(f)))
   if (guardProduction.length) {
     return guardStop('fail', `the guard step changed production code: ${guardProduction.slice(0, 10).join(', ')}. Fix: revert those files by hand; guard tests pin today's behavior and change no production code, then re-run`)
   }
@@ -6944,6 +7391,11 @@ if (ruleSet.length) {
     prompt: `whether the changed code enforces each business rule below. Return one verdict per rule id: enforced, violated or not-applicable, with the file and an integer line that show it (a violated rule names the code that breaks it). Rules: ${ruleSet.map((r) => `${r.id}: ${r.text}`).join('; ')}`,
   })
 }
+// A quick run of an XS or S spec reviews correctness and security once, plus business rules when a rule set exists.
+if (quickSmall) {
+  const kept = DIMENSIONS.filter((d) => d.key === 'business-rules' || d.key === 'correctness' || d.key === 'security')
+  DIMENSIONS.splice(0, DIMENSIONS.length, ...kept)
+}
 const changedFiles = allChanged
 // Content hashes of the changed files as Review starts; the second review compares against them.
 const reviewSnapshot = await hashChanged(repos, baseRevisions, changedIn, {
@@ -6963,7 +7415,7 @@ const reviewRun = await reviewDiff({
   dims: DIMENSIONS,
   verify: verifyFinding,
   context: `Changed files: ${changedFiles.join(', ') || '(inspect recent git diff across all repos)'}`,
-  schemaFor: (dim) => (dim.key === 'business-rules' ? RULE_REVIEW_SCHEMA : FINDINGS_SCHEMA),
+  schemaFor: (dim) => (ruleSet.length && dim.key !== 'security' ? RULE_REVIEW_SCHEMA : FINDINGS_SCHEMA),
   findingsOf: (review, dim) => {
     let findings = review.findings || []
     if (dim && dim.key === 'business-rules') {
@@ -6975,13 +7427,13 @@ const reviewRun = await reviewDiff({
         (v.verdict === 'not-applicable' && !!String(v.description || '').trim())
       const judged = new Set(verdicts.filter((v) => RULE_VERDICTS.includes(v.verdict) && supported(v)).map((v) => v.id))
       unjudgedRules = ruleSet.filter((r) => !judged.has(r.id)).map((r) => r.id)
-      findings = verdicts.filter((v) => v.verdict === 'violated').map((v) => ({
+      findings = [...findings, ...verdicts.filter((v) => v.verdict === 'violated').map((v) => ({
         title: `${v.id} violated: ${(ruleSet.find((r) => r.id === v.id) || {}).text || v.id}`.slice(0, 120),
         severity: 'critical',
         file: v.file,
         line: v.line,
         description: v.description || `${v.id} is not enforced by the changed code`,
-      }))
+      }))]
     }
     if (dim.key === 'design') {
       const concrete = findings.filter(isConcreteDesignFinding)
@@ -7217,7 +7669,7 @@ const lateDims = DIMENSIONS.filter((d) => d.key === 'correctness' || d.key === '
 const lateUnavailable = []
 let lateFindings = []
 let lateUnverified = []
-if (lateScope.length) {
+if (lateScope.length && !quickSmall) {
   log(`Second review: ${lateScope.reduce((n, x) => n + x.files.length, 0)} file(s) changed after Review`)
   const lateReviewed = await pipeline(
     lateDims,
@@ -7252,7 +7704,7 @@ Question every pattern; report concrete findings only, with file and line where 
   lateUnverified = lateAll.filter((f) => f.unverified).map((f, i) => ({ id: `LU${i + 1}`, ...f }))
   log(`Second review: ${lateFindings.length} confirmed finding(s)`)
 } else {
-  log('Second review: skipped — no file changed after Review.')
+  log(quickSmall ? 'Second review: skipped — quick profile on a small spec.' : 'Second review: skipped — no file changed after Review.')
 }
 
 // --- Docs ---------------------------------------------------------------
@@ -7369,7 +7821,9 @@ const fixEntry = !confirmed.length
   ? assure('fix', 'skipped', 'no confirmed findings to fix')
   : unresolved.some(isBlockingFinding) ? assure('fix', 'fail', 'critical or major finding(s) remain after the fix rounds') : assure('fix', 'pass')
 const lateBlocking = [...lateFindings, ...lateUnverified].filter(isBlockingFinding)
-const secondReviewEntry = !lateScope.length
+const secondReviewEntry = quickSmall
+  ? assure('second-review', 'skipped', 'quick profile on a small spec')
+  : !lateScope.length
   ? assure('second-review', 'skipped', 'no file changed after Review')
   : lateBlocking.length
     ? assure('second-review', 'fail', `${lateBlocking.length} critical or major finding(s) in the changes made after Review`)
@@ -7466,7 +7920,7 @@ if (openForTasks.length) {
   const known = new Set(specTaskLines.map((l) => (TASK_LINE.exec(l) || [])[3]).filter(Boolean).map((t) => t.trim()))
   const toWrite = openForTasks.filter((f) => !known.has(taskTail(f)))
   const computedLines = toWrite.map((f, i) => `- [ ] ${firstId + i}. ${taskTail(f)}`)
-  const computedBlock = toWrite.map((f, i) => `${computedLines[i]}\n  - Covers: ${oneLine(f.id, 40)}\n  - **Verify**: ${oneLine(f.file || '(no file)')}:${oneLine(f.line || '?', 12)} no longer shows the finding and the gates pass`).join('\n')
+  const computedBlock = toWrite.map((f, i) => `${computedLines[i]}\n  Covers: ${oneLine(f.id, 40)}\n  - [ ] ${firstId + i}.1 **Verify**: ${oneLine(f.file || '(no file)')}:${oneLine(f.line || '?', 12)} no longer shows the finding and the gates pass`).join('\n')
   // Build ticks the tasks it built after the spec was loaded, so those lines may read "- [x]" on disk.
   // Every other line, the inserted ones and any gate included, must match exactly.
   const tickable = new Set(built.map((b) => b.id))
@@ -7526,7 +7980,7 @@ function lateAbortResult() {
 }
 // Deviations: each Build assumption and each Converge gap task, by task id, written into spec-lite.md.
 const deviationItems = [
-  ...assumptions.map((a) => `- T${String(a.source).replace(/^build:t/, '')}: ${a.text}`),
+  ...assumptions.map((a) => (/^build:t/.test(String(a.source)) ? `- T${String(a.source).replace(/^build:t/, '')}: ${a.text}` : `- ${a.text}`)),
   ...convergeLog.flatMap((r) => [...r.gaps, ...(Array.isArray(r.manual) ? r.manual : [])].map((g) => `- T${g.id}: ${g.title}`)),
 ]
 const deviationsInstruction = `In ${specFolder}/spec-lite.md write a "## Deviations" section (replace it when it exists, otherwise add it after "## Decisions" and before "## Open questions"): ${deviationItems.length ? `one line per item, exactly as given: ${JSON.stringify(deviationItems)}` : 'the single word "none"'}.`
@@ -7597,7 +8051,7 @@ const closeReport = { ...close, notMade }
 const reportTestPlan = testPlan && { path: testPlan.path || null, steps: (testPlan.steps || []).length }
 const reportCost = costTable(costResult(RUN_COST))
 const report = await runAgent(
-  `Write a concise markdown ship report. Put the line "SDD Kit ${KIT_VERSION}" directly under the report title. Sections: Summary, Stack & repos (flag any untracked/WIP repo; name the branch each repo is on from Branches, and the branch it left when Prepare switched; add a "Stack overlay" line: ${stackOverlayLine(stackOverlay, untrustedManifests)}), Spec (id + folder), Investigation highlights (key files, risks, pieces already shipped), Tasks completed (note any incomplete: ${failedTasks.join(', ') || 'none'}), Owner steps (${ownerSteps.length ? 'list each task id, title and note: the owner does these by hand; they are not failures and do not lower the recommendation' : 'omit when there are none'}), Converge (rounds run and the stop reason; gap tasks appended per round; the last round's gaps built but not re-audited, and any that failed to build; manual gaps sent to the manual test plan; gaps left unbuilt), Quality gates per repo (pass/fail/skip/unreachable), Visual tests, Acceptance (did the ORIGINAL reported scenario resolve end-to-end? list any broken hop; the E2E regression test written, its AC ids, and whether it passed or could not run), Confirmed review findings (also list the Unverified findings, which were not verified, each with its reason ("review cap" means the per-dimension findings cap skipped it, otherwise no verifier answered); a critical or major one blocks SHIP; grouped by severity, by id, file:line and title, each marked fixed or remaining as in its status; remaining minor findings are listed and do not block SHIP), Fix (rounds run, the stop reason, the ids fixed and the ids remaining), Documentation updated, Close (what the Close step set; list each change in Close.notMade as not done, with the manual fix), Assumptions (${assumptions.length ? 'list each by task id; the owner confirms or rejects them' : 'omit when there are none'}), Manual test plan (where it was written + a one-line how-to-run), Cost (the per-phase table under Cost below, as given, plus a line "kit: ${KIT_VERSION}"; tokens: n/a means the run had no token budget, and the Report agent itself is not in it), Assurance (the table under Assurance below, as given), Recommendation (one of SHIP / FIX-FIRST / BLOCKED; this run's recommendation is ${recommendationHint}, computed from the facts below: state it as is, with the reasons). End with a "Next" line: when the recommendation is SHIP, "Next: /open-pr --spec=${specName || '<spec id>'} --report=<reportPath>"; otherwise ${relaunchInfo.next ? `the Next line is exactly the text on the line after this sentence, quoted as is and never reworded:\n${relaunchInfo.next}` : 'the first fix to make'}.${trustNext ? ` An untrusted stack manifest means its gates did not run: the recommendation is BLOCKED and the Next line is exactly "${trustNext}"` : ''}
+  `Write a concise markdown ship report. Put the line "SDD Kit ${KIT_VERSION}" directly under the report title. Sections: Summary, Stack & repos (flag any untracked/WIP repo; name the branch each repo is on from Branches, and the branch it left when Prepare switched; add a "Stack overlay" line: ${stackOverlayLine(stackOverlay, untrustedManifests)}), Spec (id + folder), Investigation highlights (key files, risks, pieces already shipped), Tasks completed (note any incomplete: ${failedTasks.join(', ') || 'none'}), Owner steps (${ownerSteps.length ? 'list each task id, title and note: the owner does these by hand; they are not failures and do not lower the recommendation' : 'omit when there are none'}), Converge (rounds run and the stop reason; gap tasks appended per round; the last round's gaps built but not re-audited, and any that failed to build; manual gaps sent to the manual test plan; gaps left unbuilt), Quality gates per repo (pass/fail/skip/unreachable), Visual tests, Acceptance (did the ORIGINAL reported scenario resolve end-to-end? list any broken hop; the E2E regression test written, its AC ids, and whether it passed or could not run), Confirmed review findings (also list the Unverified findings, which were not verified, each with its reason ("review cap" means the per-dimension findings cap skipped it, otherwise no verifier answered); a critical or major one blocks SHIP; grouped by severity, by id, file:line and title, each marked fixed or remaining as in its status; remaining minor findings are listed and do not block SHIP), Fix (rounds run, the stop reason, the ids fixed and the ids remaining), Documentation updated, Close (what the Close step set; list each change in Close.notMade as not done, with the manual fix), Assumptions (${assumptions.length ? 'list each by task id; the owner confirms or rejects them' : 'omit when there are none'}), Manual test plan (where it was written + a one-line how-to-run), Cost (the per-phase table under Cost below, as given, plus a line "kit: ${KIT_VERSION}"; tokens: n/a means the transcript folder was not found, and the Report agent itself is not in it; ${tokenCostRule(specId)}), Assurance (the table under Assurance below, as given), Recommendation (one of SHIP / FIX-FIRST / BLOCKED; this run's recommendation is ${recommendationHint}, computed from the facts below: state it as is, with the reasons). End with a "Next" line: when the recommendation is SHIP, "Next: /open-pr --spec=${specName || '<spec id>'} --report=<reportPath>"; otherwise ${relaunchInfo.next ? `the Next line is exactly the text on the line after this sentence, quoted as is and never reworded:\n${relaunchInfo.next}` : 'the first fix to make'}.${trustNext ? ` An untrusted stack manifest means its gates did not run: the recommendation is BLOCKED and the Next line is exactly "${trustNext}"` : ''}
 Save the report: in the repo at "${reportRepo}", mkdir -p .ai/reports and write it to .ai/reports/ship-${reportSlug}-$(date +%Y%m%d-%H%M).md${reportSlug !== '<slug>' ? '' : ' (<slug> = 2-5 lowercase-hyphenated words naming the feature)'}, taking the timestamp from the shell, never inventing it. Lowercase filename, written as a human maintainer, no AI-marker comments. Write the file after every other section is final, so its modification time is later than the gate runs it records. Return reportPath (the path relative to the current directory, the same path the Next line names) and markdown (the full report).
 Feature: ${specLabel}
 Stack: ${JSON.stringify(repos.map((r) => ({ role: r.role, stack: r.stack, tracked: r.tracked })))}
@@ -7605,6 +8059,7 @@ Repo warnings: ${JSON.stringify(repoWarnings)}
 Branches: ${JSON.stringify(branches)}
 Stack overlay: ${JSON.stringify({ ...stackOverlay, untrusted: untrustedManifests })}
 Profile: ${PROFILE} (name it in the report's Summary)
+${settingsProblemsLine()}${settingsSourceLine(runConfig)} (name the source of each setting in the Stack & repos section)
 Spec: ${JSON.stringify({ specId, specFolder })}
 Build: ${built.length}/${tasks.length} (incomplete: ${JSON.stringify(failedTasks)})${ownerSteps.length ? `\nOwner steps: ${JSON.stringify(ownerSteps)}` : ''}${assumptions.length ? `\nAssumptions: ${JSON.stringify(assumptions)}` : ''}${untestedTasks.length ? `\nUntested tasks: ${JSON.stringify(untestedTasks)}` : ''}${awaitingOwner ? `\nAwaiting owner: ${awaitingOwner} (tasks ${ownerCut.join(', ')} not built; say so under Tasks completed, and give the resume call: ${resume}${resumeFileCopyNote('ship-feature')})` : ''}${relaunchInfo.next && !awaitingOwner && resumeFileCopyNote('ship-feature') ? `\nRelaunch call${resumeFileCopyNote('ship-feature')}: say this in the report body, never inside the Next line` : ''}${allowDraftUsed ? '\nSpec status: built without an approved spec (allowDraft); say so in the Spec section' : ''}${openForTasks.length ? `\nFinding tasks: ${findingsAppended ? `the ${openForTasks.length} open finding(s) were appended to ${specFolder}/tasks.md under "## Phase: Review findings"` : `NOT written to ${specFolder}/tasks.md; say the finding tasks were not written`}` : ''}${manualTasks.length ? `\nManual tasks: ${manualTasks.map((t) => `${t.id}. ${t.title}`).join('; ')} (not built and not incomplete; under Manual test plan, name the ids to tick after the steps pass)` : ''}
 Converge: ${JSON.stringify({ ...convergeResult, remainingGaps: remainingGaps.map((g) => `${g.id}. ${g.title}`) })}

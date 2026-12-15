@@ -275,9 +275,9 @@ Set `when` to the compose file your project has (`compose.yaml` or `docker-compo
 
 **Steps.**
 
-1. **Know what the hooks do.** In short: they block destructive commands and force pushes to protected branches (`main`, `master`, the remote default branch, `SDD_KIT_PROTECTED_BRANCHES`), require Conventional Commits subjects (set `SDD_KIT_COMMIT_STYLE` to `either` in the committed `.claude/settings.json` `env` to accept `PROJ-123: subject` too), scan written files for secrets, warn on prompt injection, and save session state across compaction. Stack add-ons add a test-first hook and a lint hook. The table, opt-out variables and per-host differences: [Hooks](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/share/hooks/README.md).
+1. **Know what the hooks do.** In short: they block destructive commands and force pushes to protected branches (`main`, `master`, the remote default branch, `SDD_KIT_PROTECTED_BRANCHES`), require Conventional Commits subjects (set `SDD_KIT_COMMIT_STYLE` to `either` in the committed `.claude/settings.json` `env` to accept `PROJ-123: subject` too), scan written files for secrets, warn on prompt injection, and save session state across compaction. Stack add-ons add a test-first hook and a lint hook. The table, opt-out variables and per-host differences: [Hooks](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/share/hooks/README.md).
 2. **Commit messages with ticket keys.** The commit hook checks `git commit -m` commands the session runs. It accepts a lowercase scope or a ticket key as the scope; the recommended form puts the key at the end: `fix(refund): guard top-ups (PROJ-123)` (or `fix(PROJ-123): guard top-ups`). Write the convention into `AGENTS.md`.
-3. **Wire the git hook** (file-copy installs with `--full`): point `.git/hooks/pre-commit` at `.claude/hooks/pre-commit.sh`, as shown in [Hooks, Operational scripts](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/share/hooks/README.md#operational-scripts). Plugin mode does not stage these scripts.
+3. **Wire the git hook** (file-copy installs with `--full`): point `.git/hooks/pre-commit` at `.claude/hooks/pre-commit.sh`, as shown in [Hooks, Operational scripts](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/share/hooks/README.md#operational-scripts). Plugin mode does not stage these scripts.
 4. **CI.** Make CI run the same commands as the stack's gates, so a green session means a green pipeline. The `ci-cd` skill writes GitHub Actions, GitLab CI or Bitbucket Pipelines, and `/fix-ci` reads the failing job from each: `gh` for GitHub, `glab` for GitLab, and read-only API calls for Bitbucket (`BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN` with read scopes). On any other CI, copy the failing command from the log into `/fix-ci local "<command>"`.
 
 **Done when.** `/framework-doctor` passes its hook checks; in your own terminal (not from a session), `echo '{"tool_input":{"command":"git push --force origin main"}}' | .claude/scripts/block-dangerous.sh; echo "exit=$?"` prints `exit=2` (file-copy mode); and CI runs the gate commands.
@@ -301,7 +301,7 @@ Set `when` to the compose file your project has (`compose.yaml` or `docker-compo
 1. **Defaults.** `context7` (current library docs) and Playwright MCP (pinned, headless, no profile kept) ship with the kit. Plugin mode starts them from the plugin; a file-copy project install merges them into `.mcp.json`.
 2. **Browser steps.** `fix-bug`, `ship-feature` and `greenfield-build` drive the browser through Playwright MCP, fall back to Claude in Chrome, and report "not run" when neither is available, never a pass. Choosing another browser: [INSTALLATION, Playwright in plugin mode](reference/installation.md#playwright-in-plugin-mode).
 3. **Give the run a dev URL.** `/sdd` asks for it when there is a UI. Use a local address: `localhost`, `127.0.0.1`, `[::1]`, `*.localhost`, `*.test`, or DDEV's `*.ddev.site`, on every stack. A valid URL you give `/sdd` wins over the repos' own dev URLs; any other value (a staging host, `http://app.local`) is ignored with a `url argument is not a local dev URL — ignored` line, and the run falls back to the repos' dev URLs.
-4. **Optional servers.** Pick from the kit's catalog and the add-ons (PhpStorm, Serena, GitHub, `ddev`, `laravel-boost`, and others): [INSTALLATION, MCP servers](reference/installation.md#mcp-servers).
+4. **Optional servers.** Pick from the kit's catalog and the add-ons (PhpStorm, Serena, GitHub, `laravel-boost`, and others): [INSTALLATION, MCP servers](reference/installation.md#mcp-servers).
 
 **Done when.** `claude mcp list` shows `context7` and `playwright` connected, and a fix-bug run on a UI bug reports a browser Reproduce step, not "not run".
 
@@ -309,7 +309,7 @@ Set `when` to the compose file your project has (`compose.yaml` or `docker-compo
 
 **Laravel.** Pass the frontend's URL (for example `http://localhost:3000`); keep the API URL in `AGENTS.md`. Add `laravel-boost` and `github` if the team wants them.
 
-**Drupal.** Pass the DDEV site URL, `https://<project>.ddev.site`. Run `mkcert -install` once, then `ddev restart`, so the browser trusts the certificate; `ddev utility tls-diagnose` reports what is wrong when it still warns. A custom `project_tld` works too while the project runs: the workflows accept the hostnames `ddev describe -j` reports for that site when they end in a private development TLD such as `.internal`, `.local` or `.lan` (a public or country-code host such as `staging.example.com` or `shop.co.uk` is dropped). The optional `ddev` MCP server (`npm install -g ddev-mcp`) is listed in the devenv add-on with `--single-project` and no project name, while the `ddev` skill's example names the project after the flag; check `ddev-mcp --help` before you enable it. PhpStorm users can add `phpstorm`.
+**Drupal.** Pass the DDEV site URL, `https://<project>.ddev.site`. Run `mkcert -install` once, then `ddev restart`, so the browser trusts the certificate; `ddev utility tls-diagnose` reports what is wrong when it still warns. A custom `project_tld` works too while the project runs: the workflows accept the hostnames `ddev describe -j` reports for that site when they end in a private development TLD such as `.internal`, `.local` or `.lan` (a public or country-code host such as `staging.example.com` or `shop.co.uk` is dropped). PhpStorm users can add `phpstorm`.
 
 ---
 
@@ -379,7 +379,7 @@ Useful, but not needed for the first ticket:
 **Steps: upgrade and roll back.**
 
 - *Plugin mode:* `/plugin marketplace update <marketplace>`, then `/plugin update`, then restart. Update `sdd-kit` and its stack add-ons (for example `sdd-kit-laravel`) together: until their versions match, Detect logs a stale-manifest line and uses the core's copy of the stack. With a team marketplace, upgrade by moving its pinned tag in a reviewed PR; roll back by moving it back.
-- *File-copy mode:* rerun the installer with `--dry-run` first. To pin or roll back, run a tagged release: `npx github:stasmarkov/sdd-kit#v4.6.0 install --project` (any tag; npx needs npm 11 or 12, and npm 12 also needs `--allow-git=root` after `npx`). Files the installer replaced are backed up under `.claude/.framework-backups/`. Removing the kit: [INSTALLATION, Uninstalling](reference/installation.md#uninstalling).
+- *File-copy mode:* rerun the installer with `--dry-run` first. To pin or roll back, run a tagged release: `npx github:stasmarkov/sdd-kit#v4.8.0 install --project` (any tag; npx needs npm 11 or 12, and npm 12 also needs `--allow-git=root` after `npx`). Files the installer replaced are backed up under `.claude/.framework-backups/`. Removing the kit: [INSTALLATION, Uninstalling](reference/installation.md#uninstalling).
 - Drupal rules after an upgrade (plugin and file-copy installs, because the installer copies add-on rules only when absent): `git clone --depth 1 --branch <tag> https://github.com/stasmarkov/sdd-kit <tmp>`, `diff -ru <tmp>/plugins/sdd-kit-drupal/rules .claude/rules`, then re-copy each changed rule and merge local edits by hand.
 - After any upgrade: `/framework-doctor`, re-approve changed project manifests with `/stack-trust`, and run one small ticket before telling the team.
 
@@ -458,7 +458,7 @@ Useful, but not needed for the first ticket:
 
 ## Known limits
 
-What each release fixed is in the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/CHANGELOG.md). These limits are still open, each with its workaround:
+What each release fixed is in the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/CHANGELOG.md). These limits are still open, each with its workaround:
 
 - A Drupal site in a subdirectory of the repo is detected at install time, but the workflows still run from the repo root, where its gates skip → pass `repos: { backend: "<dir>" }` ([INSTALLATION.md](reference/installation.md)).
 - A custom DDEV `project_tld` is accepted for Drupal only, and only while the project runs; Laravel on DDEV still reports container paths (`/var/www/html/...`) in gate output, and compose-style exec wrappers cannot run gates in a subdirectory → for Laravel on DDEV, or a stopped project, pass the `http://127.0.0.1:<port>` URL that `ddev describe` lists.

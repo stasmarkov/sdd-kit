@@ -59,7 +59,7 @@ The vault layout, priority and status rules, and the verified-only filter in thi
    bash .claude/scripts/sync-to-obsidian.sh --dry-run "$(git rev-parse --show-toplevel)"
    ```
    Check the dry-run list against the verified-only rule before any real run.
-2. **Obsidian MCP server** (note-level, when configured). `@cyanheads/obsidian-mcp-server` needs the Obsidian Local REST API plugin enabled in the vault and `OBSIDIAN_API_KEY` set.
+2. **Obsidian MCP server** (note-level, when configured). `obsidian-mcp-server` needs the Obsidian Local REST API plugin enabled in the vault and `OBSIDIAN_API_KEY` set.
 
    | Tool | Purpose |
    |------|---------|

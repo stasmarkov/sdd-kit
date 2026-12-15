@@ -1,6 +1,6 @@
 {
   "name": "sdd-kit-laravel-nextjs",
-  "version": "4.6.0",
+  "version": "4.8.0",
   "description": "The Laravel + Next.js starting set: installs the core plugin with the Laravel, Next.js and dev-environment add-ons. Ships no components of its own.",
   "author": {
     "name": "Stas Markov"
@@ -14,21 +14,24 @@
   "dependencies": [
     {
       "name": "sdd-kit",
-      "version": "^4.6.0"
+      "version": "^4.8.0"
     },
     {
       "name": "sdd-kit-laravel",
-      "version": "^4.6.0"
+      "version": "^4.8.0"
     },
     {
       "name": "sdd-kit-nextjs",
-      "version": "^4.6.0"
+      "version": "^4.8.0"
     },
     {
       "name": "sdd-kit-devenv",
-      "version": "^4.6.0"
+      "version": "^4.8.0"
     }
   ],
+  "engines": {
+    "claude-code": ">=2.1.305"
+  },
   "homepage": "https://stasmarkov.github.io/sdd-kit/",
   "repository": "https://github.com/stasmarkov/sdd-kit"
 }

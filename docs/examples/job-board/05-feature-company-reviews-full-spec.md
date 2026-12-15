@@ -40,7 +40,7 @@ claude
 ```
 
 There is no tracker connected, so `/sdd` cannot fetch HIRE-4 and asks for the text
-([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/plugins/sdd-kit/skills/sdd/SKILL.md), Step 1):
+([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/plugins/sdd-kit/skills/sdd/SKILL.md), Step 1):
 
 ```text
 > /sdd HIRE-4
@@ -75,7 +75,7 @@ Chapter 04 covers this friction. In Step 4 below the folder-creation loop runs i
 ## Step 1 — Size first
 
 `write-spec` classifies type and size before it reads any code
-([write-spec Step 1](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). The size decides how much
+([write-spec Step 1](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). The size decides how much
 markdown the spec gets:
 
 ```text
@@ -96,7 +96,7 @@ markdown the spec gets:
 > **Kit friction F6: two repos do not make it L.** The L row of the sizing table lists
 > "multi-repo". Read literally, every api + web feature in this workspace would be L. The
 > write-spec template's own M example lists two stacks, `stacks: [<stack-key>, <stack-key>]`
-> ([spec-lite.template.md](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/plugins/sdd-kit/skills/write-spec/references/spec-lite.template.md)), and
+> ([spec-lite.template.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/plugins/sdd-kit/skills/write-spec/references/spec-lite.template.md)), and
 > write-spec states the size with a reason the user can override. Alex keeps M. The other L signal is "new business rules", and it
 > doesn't apply either. BR-40 to BR-43 (one review per company, pending until moderated, only
 > approved reviews public, the average rule) were written and validated with Maya Chen in
@@ -169,7 +169,7 @@ Both answers end up in AC-1 and AC-4.
 ## Step 4 — Create the folder atomically
 
 The spec id is `spec-<TICKET>-<slug>`, and the folder is created with `mkdir` **without** `-p`
-in a loop ([write-spec Step 4](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). Here it runs
+in a loop ([write-spec Step 4](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). Here it runs
 inside `api/`:
 
 ```bash
@@ -473,7 +473,7 @@ form of the same checks (`npx vitest run`, `npx next build`) plus one security g
 The author of a spec is the worst person to judge whether it is clear. `write-spec` spawns a
 **new** general-purpose agent and gives it nothing but the folder path. It gets no conversation
 summary and no ticket text
-([write-spec Step 6](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/plugins/sdd-kit/skills/write-spec/SKILL.md)):
+([write-spec Step 6](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/plugins/sdd-kit/skills/write-spec/SKILL.md)):
 
 ```text
 Agent (general-purpose, fresh context):
@@ -583,7 +583,7 @@ see the rule text, so restate the essentials in the criterion, as AC-6 and AC-7 
 ## Step 7 — Hand off, then approve in /sdd
 
 `write-spec` ends with its hand-off block
-([write-spec Step 7](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/plugins/sdd-kit/skills/write-spec/SKILL.md)):
+([write-spec Step 7](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/plugins/sdd-kit/skills/write-spec/SKILL.md)):
 
 ```text
 Spec:   api/.ai/specs/spec-HIRE-4-company-reviews/   (size M, status draft)
@@ -598,7 +598,7 @@ Next:   /sdd spec-HIRE-4-company-reviews   (approve → ship-feature)
 phase updates it in place from the shipped code.
 
 Control returns to `/sdd` at Step 4b
-([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/plugins/sdd-kit/skills/sdd/SKILL.md)). It first checks Open questions: all
+([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/plugins/sdd-kit/skills/sdd/SKILL.md)). It first checks Open questions: all
 six are checked, so approval can be asked for. It summarizes in plain language and asks:
 
 ```text
@@ -679,7 +679,7 @@ Done when: SHIP — gates green, converge finds no gaps, no critical or major re
 ## Step 8 — ship-feature builds it
 
 The phases are described in the
-[ship-feature reference](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md). In spec
+[ship-feature reference](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md). In spec
 mode, Investigate and Spec-writing are skipped: the spec *is* the investigation. This is the run
 as `/workflows` shows it (simulated, abridged):
 

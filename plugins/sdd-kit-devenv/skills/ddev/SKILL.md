@@ -33,32 +33,6 @@ DDEV is a Docker-based local development environment for PHP and Node.js applica
 |------|------|
 | Xdebug setup | `references/debugging.md` |
 | Database operations | `references/database.md` |
-| MCP server setup | `references/mcp-server.md` |
-
-## MCP Server Integration
-
-DDEV has an MCP server for AI-assisted development. Add to `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "ddev": {
-      "command": "ddev-mcp",
-      "args": ["--single-project", "your-project-name"]
-    }
-  }
-}
-```
-
-**Install:** `npm install -g ddev-mcp`
-
-**Features via MCP:**
-- Execute SQL queries directly
-- Start/stop/restart projects
-- Run Composer commands
-- Control Xdebug
-- Access logs
-- Database backups
 
 ## Essential Commands
 
@@ -277,7 +251,6 @@ After `ddev start`:
 
 **Sources:**
 - [DDEV Documentation](https://docs.ddev.com)
-- [DDEV MCP Server](https://github.com/AkibaAT/ddev-mcp)
 
 ## Quality gates in a DDEV project
 

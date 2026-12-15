@@ -7,6 +7,37 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.8.0] - 2026-12-14
+
+One settings file and a one-command setup: `.claude/sdd-kit.json` holds the repos, cost profile, commit style and other project settings, and `/sdd-init` writes it. Every plugin now requires Claude Code 2.1.305 or later.
+
+### Added
+
+- **Project settings file.** `.claude/sdd-kit.json` is validated by the new `scripts/sdd-kit-settings.mjs` against `src/settings/sdd-kit.schema.json`: an unknown key or a wrong type is reported once and the next source applies, secret-like keys are rejected, and a custom commit regex over 200 characters or failing to compile is ignored.
+- **Workflows read the settings file.** ship-feature takes `profile`, `maxAgents` and `repos` from `.claude/sdd-kit.json` when the run argument is absent, `browser: "off"` records the Visual, Acceptance and Reproduce browser steps as `not run (browser off in .claude/sdd-kit.json)`, and the Report names the source of each setting. Detect returns the file in its existing reply, so no agent call is added.
+- **The other workflows read it too.** fix-bug, create-spec, greenfield-build, qa-and-docs, security-audit and tech-research apply a file `maxAgents` and `repos` when no argument is given, and name the source of each setting in their report.
+- **Fallback gate for stacks with no declared gates.** A repo whose stack declares no gates and reports none from a gate template runs `./verify.sh` when the repo root holds an executable one, else `make test` when its Makefile has a `test` target, as a test-kind gate. Stacks with declared gates are unchanged. For a stack on the generic debug-pattern list the debug scan reports matches as a warning instead of failing the gate; a stack with its own `debugPatterns` keeps a failing scan.
+- **Next.js test-first hook reads the settings.** `nextjs-test-first.sh` honours `SDD_KIT_TEST_FIRST` and `testFirst` in `.claude/sdd-kit.json` (`strict`, `new`, `warn`), like the Laravel and Drupal hooks; with neither set it keeps denying a component edit that has no test.
+- **`/sdd-init` skill.** `/sdd-init` asks three questions and writes `.claude/sdd-kit.json`, and for a workspace the workspace `CLAUDE.md`; it never overwrites a file silently.
+- **Plugin manifests declare `engines`.** Every plugin manifest, and the one `/new-stack` scaffolds, carries `engines: { "claude-code": ">=2.1.305" }`.
+- **Safety hooks fail closed.** `block-dangerous.sh` and `check-commit-msg.sh` carry `onFailure: "block"` in `hooks/hooks.json` and the settings template, so a missing `jq` or `node` blocks the call instead of letting it through.
+
+## [4.7.0] - 2026-12-11
+
+Cheaper workflow runs with real token reporting, current MCP servers, and fixes for runs that stopped on their own guard step. A size-S quick run measured 28 agents and 6.6M tokens, against 64 agents and 25.7M tokens before.
+
+### Changed behaviour
+
+- **Token cost per phase.** ship-feature, fix-bug and greenfield-build reports fill the Cost table with new input, cache read and output tokens per phase, computed by the new `scripts/workflow-cost.mjs` from the run's transcript folder (`tokens: n/a` plus the command when the folder is not found), and gate agents write each gate's full output to a log under `.ai/logs/gates/` and return only the failing names and the last 40 lines.
+- **Smaller runs.** Build runs only the test files a task wrote or changed; Gates runs the full suite once. The Laravel and Next.js builder agents set `autoCompactWindow`. Review fan-out prompts keep their shared context first so they can share a cached prefix. Quick profile on an XS or S spec reviews correctness and security only, skips the second review and defaults the agent cap to 30. `/deep-review` and `/grade` run with `context: fork`, so they no longer re-read your conversation.
+- **Guard step and resume.** ship-feature records file hashes at its base, so files that were dirty or untracked before the run no longer count as the guard step's changes; a guard failure's resume line adds `attempt`, which re-records the base and re-checks the current tree.
+
+### Fixed
+
+- **Finding tasks use the spec task format.** ship-feature appends each finding task to `tasks.md` as the task line, an indented `Covers: <finding id>` line, and a `- [ ] <n>.1 **Verify**: <file>:<line> no longer shows the finding and the gates pass` subitem, so the appended tasks pass spec lint and read like the tasks `/write-spec` produces.
+- **MCP catalogs.** `datadog`, `sentry` and `vercel` are remote HTTP servers with OAuth sign-in, `slack` is removed from the production catalog, `obsidian` and `serena` use their current launch commands, and the Playwright MCP pin is `0.0.86`; `tools/test/mcp-packages.test.mjs` checks that every npm package a catalog launches exists.
+- **DDEV MCP entry removed.** The `ddev` MCP server (`ddev-mcp`) is no longer offered: its `--single-project` flag belongs to a different package than the one `npm install -g ddev-mcp` installs. The devenv add-on ships no MCP catalog, and the `ddev` skill drops its MCP section and `references/mcp-server.md`. The old docs installed a package from a different publisher than the one they described: if you followed them, run `npm uninstall -g ddev-mcp` and delete the `ddev` entry from your project `.mcp.json`, because the installer never rewrites existing entries.
+
 ## [4.6.0] - 2026-11-29
 
 The interactive guide is retired: the VitePress docs site is the whole site, from the root page down, and every old link still lands on the right page.

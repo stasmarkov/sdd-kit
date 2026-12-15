@@ -14,6 +14,8 @@
 #
 # SDD_KIT_COMMIT_STYLE picks the accepted subject form: conventional (default),
 # ticket (PROJ-123: subject), either, or off. Unknown values mean conventional.
+# Without the variable, commitStyle in .claude/sdd-kit.json applies, including
+# {"custom": "<regex>"}, which is matched as a JavaScript regex and never evaluated.
 #
 
 set -euo pipefail
@@ -78,26 +80,55 @@ fi
 CC_RE='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\(([a-z0-9_./-]+|[A-Z][A-Z0-9_]+-[0-9]+)\))?!?:[[:space:]]+.+'
 TICKET_RE='^[A-Z][A-Z0-9_]+-[0-9]+:? .+'
 
+SETTINGS_JS="$(dirname "${BASH_SOURCE[0]}")/sdd-kit-settings.mjs"
+STYLE_SOURCE='SDD_KIT_COMMIT_STYLE'
+CUSTOM_RE=''
 STYLE=$(printf '%s' "${SDD_KIT_COMMIT_STYLE:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+if [[ -z "${SDD_KIT_COMMIT_STYLE:-}" && -f "$SETTINGS_JS" && -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/sdd-kit.json" ]] && ! command -v node >/dev/null 2>&1; then
+    echo "sdd-kit: node is not on PATH, so .claude/sdd-kit.json was not read; using SDD_KIT_COMMIT_STYLE or the default style." >&2
+fi
+if [[ -z "${SDD_KIT_COMMIT_STYLE:-}" && -f "$SETTINGS_JS" && -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/sdd-kit.json" ]] && command -v node >/dev/null 2>&1; then
+    FILE_STYLE=$(node "$SETTINGS_JS" --get commitStyle || true)
+    if [[ $FILE_STYLE == \{* ]]; then
+        CUSTOM_RE=$(printf '%s' "$FILE_STYLE" | jq -r '.custom // empty' 2>/dev/null || true)
+        STYLE=custom
+    else
+        STYLE=$(printf '%s' "$FILE_STYLE" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+    fi
+    STYLE_SOURCE='commitStyle in .claude/sdd-kit.json'
+fi
 case "$STYLE" in
     off) exit 0 ;;
-    ticket|either) ;;
+    ticket|either|custom) ;;
     *) STYLE=conventional ;;
 esac
 
 OK=0
-if [[ $STYLE != ticket ]] && echo "$SUBJECT" | grep -qE "$CC_RE"; then OK=1; fi
-if [[ $STYLE != conventional ]] && echo "$SUBJECT" | grep -qE "$TICKET_RE"; then OK=1; fi
+if [[ $STYLE == custom ]]; then
+    # The regex and subject travel in the environment, never as argv: node would read a leading-dash
+    # regex as its own option. The subject is cut to one past the 72-char limit and the match runs under
+    # a time limit so a backtracking pattern cannot stall the commit.
+    if ! SDD_RE="$CUSTOM_RE" SDD_SUBJECT="${SUBJECT:0:73}" node -e 'const vm=require("vm");const ok=vm.runInNewContext("new RegExp(re).test(s)",{re:process.env.SDD_RE,s:process.env.SDD_SUBJECT},{timeout:1000});process.exit(ok?0:1)' 2>/dev/null; then
+        echo "Blocked: commit subject does not match the custom commit regex $CUSTOM_RE (set as commitStyle in .claude/sdd-kit.json), or the match timed out." >&2
+        echo "  Subject: $SUBJECT" >&2
+        echo "  Fix: reword the subject to match the regex, or change commitStyle in .claude/sdd-kit.json (SDD_KIT_COMMIT_STYLE overrides it)." >&2
+        exit 2
+    fi
+    OK=1
+else
+    if [[ $STYLE != ticket ]] && echo "$SUBJECT" | grep -qE "$CC_RE"; then OK=1; fi
+    if [[ $STYLE != conventional ]] && echo "$SUBJECT" | grep -qE "$TICKET_RE"; then OK=1; fi
+fi
 
 if (( ! OK )); then
     case "$STYLE" in
         ticket)
-            echo "Blocked: commit subject does not follow the ticket style (SDD_KIT_COMMIT_STYLE=ticket)." >&2
+            echo "Blocked: commit subject does not follow the ticket style ($STYLE_SOURCE=ticket)." >&2
             echo "  Subject: $SUBJECT" >&2
             echo "  Required form: PROJ-123: subject" >&2
             ;;
         either)
-            echo "Blocked: commit subject is neither Conventional Commits nor ticket style (SDD_KIT_COMMIT_STYLE=either)." >&2
+            echo "Blocked: commit subject is neither Conventional Commits nor ticket style ($STYLE_SOURCE=either)." >&2
             echo "  Subject: $SUBJECT" >&2
             echo "  Required form: type(scope?): subject, or PROJ-123: subject" >&2
             ;;

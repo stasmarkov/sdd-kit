@@ -62,10 +62,12 @@ Then start Claude Code in your project root (`claude`); the health check is the 
 
 ## 2. Give Claude your project context
 
+Run `/sdd-init` once to write `.claude/sdd-kit.json` (it asks three questions: repos, commit style and cost profile); [Configure and tune](CONFIGURE.md) lists every key.
+
 Claude only knows what the code shows and what you tell it. Three files carry that context. A file-copy `--project` install creates them and never overwrites files that already exist; a `--user` install and plugin mode create none of them, so fetch the templates once from the project root (skip any file you already have):
 
 ```bash
-base=https://raw.githubusercontent.com/stasmarkov/sdd-kit/v4.6.0/share
+base=https://raw.githubusercontent.com/stasmarkov/sdd-kit/v4.8.0/share
 curl -fsSL "$base/CLAUDE.template.md" -o CLAUDE.md
 curl -fsSL "$base/templates/AGENTS.template.md" -o AGENTS.md
 mkdir -p .claude/rules
@@ -73,7 +75,7 @@ curl -fsSL "$base/templates/rules/tests.md" -o .claude/rules/tests.md
 ```
 
 A stack add-on ships its own rules, which plugin mode does not load; copy the ones you want from
-`https://raw.githubusercontent.com/stasmarkov/sdd-kit/v4.6.0/plugins/sdd-kit-<add-on>/rules/<file>.md`
+`https://raw.githubusercontent.com/stasmarkov/sdd-kit/v4.8.0/plugins/sdd-kit-<add-on>/rules/<file>.md`
 into `.claude/rules/`. A file-copy `--project` install copies them for you. Put each fact in one file, replace every `<placeholder>` and delete sections you have nothing real for.
 
 | File | What it is for | Fill in first |
@@ -143,7 +145,7 @@ With no code yet, start with `/product-brief` instead: it writes a brief and a b
 1. **Classify and confirm.** `/sdd` pulls the ticket text from Jira or Linear when a tracker MCP server or CLI is available, otherwise it asks you to paste it. It proposes a route with a one-line reason (trivial, bug, decision, feature, shipped code, new app or security audit). Nothing launches until you confirm.
 2. **Inputs up front.** Background workflows can't stop to ask questions, so `/sdd` asks two to four now: repo paths, the dev URL for browser checks, and anything route-specific.
 3. **Spec.** For a feature, `/sdd` runs `/write-spec`, which sizes the work, investigates the code, asks clarifying questions and writes `.ai/specs/spec-PROJ-123-refund-guard/` with `spec-lite.md` and `tasks.md`. Work sized XS gets no spec and goes to `/simple-task`.
-4. **Review `spec-lite.md`.** This step matters most. Check **Must NOT change** (each item gets a guard test), the **Acceptance criteria** (each maps to a test or manual step in `tasks.md`), the **Boundaries**, and the **Open questions**: a spec with unchecked questions can't be approved. The format is in [specification-system.md](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/specification-system.md).
+4. **Review `spec-lite.md`.** This step matters most. Check **Must NOT change** (each item gets a guard test), the **Acceptance criteria** (each maps to a test or manual step in `tasks.md`), the **Boundaries**, and the **Open questions**: a spec with unchecked questions can't be approved. The format is in [specification-system.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/specification-system.md).
 5. **Approve.** Choose *Approve and build*, *Approve only* (build later with `/execute-task`), *Request changes* or *Stop here (draft)*. Approval writes `status: approved` into the spec.
 6. **Build in the background.** *Approve and build* launches the `ship-feature` workflow: tests first, quality gates, a check of the code against the spec, browser checks, an adversarial review, fixes for confirmed findings, an acceptance walk of the scenario, a docs update and the report. The run never commits; you do. Claude Code asks you to allow each workflow run.
 7. **Read the report** (saved under `.ai/reports/`). It ends with one of:
@@ -184,6 +186,6 @@ Progress is saved to disk, so a new session or a context reset loses nothing.
 
 Artifacts land in `.ai/specs/<spec-folder>/` (specs), `.ai/reports/` (workflow reports), `.ai/session/` (resume state), `.ai/verification/` (gate reports) and `docs/context/` (the Golden Triangle). Durable facts every session must know belong in `CLAUDE.md`, `AGENTS.md` or a rule; `/memory` shows which of them the session loaded.
 
-Next: the [docs site](https://stasmarkov.github.io/sdd-kit/) has the same material with search; run `npx github:stasmarkov/sdd-kit guide` to serve it locally (from a clone of `stasmarkov/sdd-kit`: `node cli/sdd-kit.mjs guide`). The [Hireboard worked example](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/examples/job-board/README.md) shows the main routes on one project, and [USAGE-EXAMPLES.md](USAGE-EXAMPLES.md) has real scenarios.
+Next: the [docs site](https://stasmarkov.github.io/sdd-kit/) has the same material with search; run `npx github:stasmarkov/sdd-kit guide` to serve it locally (from a clone of `stasmarkov/sdd-kit`: `node cli/sdd-kit.mjs guide`). The [Hireboard worked example](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/examples/job-board/README.md) shows the main routes on one project, and [USAGE-EXAMPLES.md](USAGE-EXAMPLES.md) has real scenarios.
 
-Rare topics: [Multi-repo](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/multi-repo.md), [Plugin mode versus file copy](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/plugin-mode.md), [Models and cost](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/effort-guidelines.md).
+Rare topics: [Multi-repo](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/multi-repo.md), [Plugin mode versus file copy](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/plugin-mode.md), [Models and cost](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/effort-guidelines.md).

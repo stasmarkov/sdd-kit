@@ -28,13 +28,15 @@ If the installer printed "Hooks were NOT installed", `settings.json` was probabl
 fix it and re-run. Then run `/hooks` and `/framework-doctor`. In plugin mode hooks come from
 the plugin's `hooks/hooks.json`, not your `settings.json`.
 
+**Bash is blocked while a safety hook crashes.** `block-dangerous.sh` and `check-commit-msg.sh` use `onFailure: "block"`, so a crash blocks Bash instead of skipping the check. Install `jq` and `node`, check that the script path in the hook entry exists, or set `"disableAllHooks": true` temporarily and remove it afterwards ([CONFIGURE.md](CONFIGURE.md#bash-is-blocked-while-a-safety-hook-crashes)).
+
 **The installer stops with "jq is required".** Install jq (`brew install jq` or `apt-get install jq`); the hook scripts need it too.
 
-**An old 1.x command name is not found.** The 1.x names redirect to the current skill and go in a later release; the 2.0.0 entry of the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/CHANGELOG.md) lists the renames. The old create-spec name, for instance, is now `/write-spec`.
+**An old 1.x command name is not found.** The 1.x names redirect to the current skill and go in a later release; the 2.0.0 entry of the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/CHANGELOG.md) lists the renames. The old create-spec name, for instance, is now `/write-spec`.
 
-**Spec ids collide.** Use a ticket key (`spec-PROJ-123-...`) or let the timestamp id apply; never number specs by hand ([Spec IDs](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/specification-system.md#spec-ids-and-folder-names)).
+**Spec ids collide.** Use a ticket key (`spec-PROJ-123-...`) or let the timestamp id apply; never number specs by hand ([Spec IDs](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/specification-system.md#spec-ids-and-folder-names)).
 
-**A workflow ran on the wrong model.** Phases use tiers (`deep`, `standard`, `light`). Pin a model per tier for one run with the `models` argument of a workflow ([Workflow() arguments](USAGE-EXAMPLES.md#running-workflows-directly)); where the current model IDs are listed is in [effort-guidelines.md](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/effort-guidelines.md).
+**A workflow ran on the wrong model.** Phases use tiers (`deep`, `standard`, `light`). Pin a model per tier for one run with the `models` argument of a workflow ([Workflow() arguments](USAGE-EXAMPLES.md#running-workflows-directly)); where the current model IDs are listed is in [effort-guidelines.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/effort-guidelines.md).
 
 **An MCP server doesn't start.** `context7` and other `npx` servers need Node.js on the `PATH`
 Claude Code sees. Run `claude mcp list` to see status, and check the server's requirement in
@@ -72,4 +74,4 @@ run with the same `args`, or reopen that session first ([When a run stops](USAGE
 **Something else.** Run `/framework-doctor --verbose` to see every check, not only the warnings
 and failures.
 
-Rare topics: [mixing plugin and file-copy installs](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/mixing-install-modes.md), [other hosts](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/hosts.md).
+Rare topics: [mixing plugin and file-copy installs](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/mixing-install-modes.md), [other hosts](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/hosts.md).

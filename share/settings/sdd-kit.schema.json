@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/stasmarkov/sdd-kit/main/share/settings/sdd-kit.schema.json",
+  "title": "SDD Kit settings",
+  "description": "Project settings for SDD Kit, read from .claude/sdd-kit.json. Never put secrets in this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "repos": {
+      "description": "Repos of the project. Same form as the repos run argument. Paths are relative to the folder holding .claude/.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "role": { "enum": ["backend", "frontend", "fullstack"] },
+          "url": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "profile": { "enum": ["quick", "standard"], "default": "standard" },
+    "maxAgents": { "type": "integer", "minimum": 1, "maximum": 1000 },
+    "browser": { "enum": ["mcp", "off"], "default": "mcp" },
+    "testFirst": { "enum": ["strict", "new", "warn"], "default": "new" },
+    "commitStyle": {
+      "default": "conventional",
+      "oneOf": [
+        { "enum": ["conventional", "ticket", "either", "off"] },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["custom"],
+          "properties": { "custom": { "type": "string", "minLength": 1, "maxLength": 200 } }
+        }
+      ]
+    },
+    "protectedBranches": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "prBase": { "type": "string", "minLength": 1 }
+  }
+}

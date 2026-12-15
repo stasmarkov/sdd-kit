@@ -23,7 +23,7 @@ Database schema design and migrations belong to `database-designer`; tests may b
 2. **Confirm the contract.** For endpoints: method, URL, request fields, response shape, status codes, auth, and policy. For integrations: provider auth, endpoints used, idempotency, webhook events consumed, failure behavior.
 3. **Build inside-out.** DTOs → repository contract and implementation → service (business rules, events) → controller/resource/route → policy registration.
 4. **Write or update tests** with Pest: feature tests for each endpoint (happy path, validation 422, unauthenticated 401, forbidden 403, not found 404) and unit tests for service rules. Fake every external call with `Http::fake()` and `Http::preventStrayRequests()`.
-5. **Run the gates** the project uses (`php artisan test`, Pint, PHPStan/Larastan) and fix what fails before reporting.
+5. **Run only the test files you wrote or changed**, by passing their paths to the test command (`php artisan test tests/Feature/X.php`). Do not run the full suite; Gates runs the full suite once. Run Pint and PHPStan/Larastan on the files you touched and fix what fails before reporting.
 6. **Report** files changed, endpoints added, decisions made, and anything left for a human.
 
 # Architecture Rules

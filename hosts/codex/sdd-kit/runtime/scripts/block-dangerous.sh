@@ -193,9 +193,10 @@ fi
 
 # Block force pushes to protected branches: main, master, the remote's default branch
 # (refs/remotes/<remote>/HEAD) and the globs in SDD_KIT_PROTECTED_BRANCHES (separated by spaces or
-# commas). The variable only adds branches. Every git call tolerates a missing repository or git, so
+# commas), plus protectedBranches in .claude/sdd-kit.json. Both only add branches. Every git call tolerates a missing repository or git, so
 # outside a repository the fixed names still apply. Keep this bash 3.2 compatible (macOS /bin/bash).
-FORCE_FIX="Push to a feature branch and open a PR. Other branches can be protected with SDD_KIT_PROTECTED_BRANCHES (see Protected branches in the hooks README)."
+EXTRA_PROTECTED=${SDD_KIT_PROTECTED_BRANCHES:-}
+FORCE_FIX="Push to a feature branch and open a PR. Other branches can be protected with SDD_KIT_PROTECTED_BRANCHES or protectedBranches in .claude/sdd-kit.json (see Protected branches in the hooks README)."
 
 # git -C <dir> <args>; prints nothing when the directory is no repository, git is missing or the ref is absent.
 git_in() {
@@ -226,7 +227,7 @@ is_protected() {
     if [[ -n "$default" && "$name" == "$default" ]]; then
         return 0
     fi
-    extra=${SDD_KIT_PROTECTED_BRANCHES:-}
+    extra=$EXTRA_PROTECTED
     read -r -a patterns <<< "${extra//,/ }" || true
     for pattern in ${patterns[@]+"${patterns[@]}"}; do
         case "$name" in
@@ -254,7 +255,7 @@ normalize_tokens() {
 # remote $2 of the repository at $1.
 glob_targets() {
     local base=$1 remote=$2 pattern=$3 name extra names=()
-    extra=${SDD_KIT_PROTECTED_BRANCHES:-}
+    extra=$EXTRA_PROTECTED
     read -r -a names <<< "main master ${extra//,/ }" || true
     while IFS= read -r name; do
         names+=("$name")
@@ -470,6 +471,15 @@ PUSH_TEXT=$(printf '%s' "$PUSH_TEXT" | tr -d "'\"\\\\")
 if printf '%s\n' "$PUSH_TEXT" | grep -qE 'git.*push.*[[:space:]](--for|--m|-[[:alpha:]]*f|[+])'; then
     BASE_DIR=$(echo "$INPUT" | jq -r '.cwd // empty')
     BASE_DIR=${BASE_DIR:-$PWD}
+    SETTINGS_JS="$(dirname "${BASH_SOURCE[0]}")/sdd-kit-settings.mjs"
+    if [[ -f "$SETTINGS_JS" && -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/sdd-kit.json" ]] && ! command -v node >/dev/null 2>&1; then
+        echo "sdd-kit: node is not on PATH, so .claude/sdd-kit.json was not read; using SDD_KIT_PROTECTED_BRANCHES and the built-in list." >&2
+    fi
+    if [[ -f "$SETTINGS_JS" && -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/sdd-kit.json" ]] && command -v node >/dev/null 2>&1; then
+        # The settings script returns the environment and file lists merged; it reports a bad value once on stderr.
+        MERGED_PROTECTED=$(node "$SETTINGS_JS" --get protectedBranches | jq -r 'join(" ")' 2>/dev/null || true)
+        EXTRA_PROTECTED=${MERGED_PROTECTED:-$EXTRA_PROTECTED}
+    fi
     PROTECTED_TARGET=''
     set -f
     # Each segment between ; & | and newlines is read on its own; the last `cd` sets the directory later

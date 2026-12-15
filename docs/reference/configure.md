@@ -1,7 +1,38 @@
 # Configure and tune
 
-What to set after installing: settings files, hooks, the agent cap, permissions, unattended runs, auto mode, stack trust and CI logs.
-The installer writes the kit's hooks and status line; tuning them, and setting the rest, is up to you. Nothing here is required to run `/sdd`.
+Project settings for the kit live in one file, `.claude/sdd-kit.json`. `/sdd-init` writes it after three questions; this page shows every key. The other sections cover Claude Code settings, hooks, permissions, unattended runs, stack trust and CI logs. Nothing here is required to run `/sdd`.
+
+```jsonc
+// .claude/sdd-kit.json: commit it; never put secrets in it
+{
+  "$schema": "https://raw.githubusercontent.com/stasmarkov/sdd-kit/main/share/settings/sdd-kit.schema.json",
+  // Repos of the project, paths relative to the folder holding .claude/. Run argument: repos
+  "repos": [
+    { "path": "api", "role": "backend" },
+    { "path": "web", "role": "frontend", "url": "http://localhost:3000" }
+  ],
+  // "quick" or "standard" (default). Run argument: profile
+  "profile": "standard",
+  // Agent cap per run, 1 to 1000. Run argument: maxAgents
+  "maxAgents": 120,
+  // "mcp" (default) or "off". With "off", browser steps are reported not run, never passed. No environment variable
+  "browser": "mcp",
+  // "strict", "new" or "warn". Default: "new"; a stack add-on may keep another default, so check its test-first hook header. Environment variable: SDD_KIT_TEST_FIRST
+  "testFirst": "new",
+  // "conventional" (default), "ticket", "either", "off", or { "custom": "<regex>" }. Environment variable: SDD_KIT_COMMIT_STYLE
+  "commitStyle": { "custom": "^(feat|fix): .+" },
+  // Branches added to main, master and the default branch. Environment variable: SDD_KIT_PROTECTED_BRANCHES
+  "protectedBranches": ["develop", "release/*"],
+  // Base branch /open-pr targets. Run argument: --base
+  "prBase": "develop"
+}
+```
+
+Every key is optional, and a missing file changes nothing. The file holds no secrets: a key whose name looks like a key, token, secret, password or credential is rejected. A `custom` commit regex is only used for matching, may be at most 200 characters, and is reported and ignored when it does not compile. `testFirst` has no effect on a stack without a test-first hook.
+
+## Precedence
+
+For every key the first of these that is set wins: the run argument, then the environment variable, then the file, then the default. A run argument such as `maxAgents` or `--base` always beats the file, and an `SDD_KIT_*` variable set in your shell or under `env` in a settings file beats the file too. Keys without an equivalent in the list above only come from the file or the default.
 
 Command to run first:
 
@@ -28,9 +59,13 @@ into the settings file of its scope; plugin mode takes them from the plugin inst
 ## Hooks
 
 The kit's core hooks block destructive commands and force pushes to main, check commit messages, scan written files for secrets and fetched content for prompt injection, and save session state across compaction. Stack add-ons can add a test-first hook and a lint hook. Some of them have an environment-variable switch; the
-[hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/share/hooks/README.md) lists each hook with its switch, or how to remove it.
+[hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/share/hooks/README.md) lists each hook with its switch, or how to remove it.
 Set a switch under `env` in a settings file. `"disableAllHooks": true` turns every hook off for a while. In plugin mode the
 plugin's hooks apply to the whole session and cannot be edited, so use the switches or `"disableAllHooks": true`.
+
+### Bash is blocked while a safety hook crashes
+
+`block-dangerous.sh` and `check-commit-msg.sh` carry `onFailure: "block"`, so they fail closed: if either script crashes, Bash is blocked instead of running unchecked. The usual causes are a missing `jq` or `node`, or a wrong script path. Install `jq` and `node`, check that the script path in the hook entry exists (`${CLAUDE_PLUGIN_ROOT}/scripts/` in plugin mode, `$CLAUDE_PROJECT_DIR/.claude/scripts/` in a file-copy install), or set `"disableAllHooks": true` temporarily and remove it once fixed.
 
 ## Agent cap and effort
 

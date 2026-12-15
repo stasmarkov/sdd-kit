@@ -193,6 +193,22 @@ for setting in strict new warn; do
     check "MNC-1: CLAUDE_SKIP_TEST_FIRST=1 bypasses in $setting" '[[ $CODE -eq 0 && -z "$OUT$ERR" ]]' "got $CODE"
 done
 
+echo "drupal-test-first.sh settings file (AC-4, MNC-2)"
+
+mkdir -p "$N/.claude"
+printf '{"testFirst":"strict"}' > "$N/.claude/sdd-kit.json"
+mode "$U/src/Controller/ExistingController.php" Edit
+check "AC-4: testFirst strict from the file denies an edit in an untested module" '[[ $CODE -eq 2 ]]' "got $CODE"
+mode "$U/src/Controller/ExistingController.php" Edit SDD_KIT_TEST_FIRST=warn
+check "MNC-2: SDD_KIT_TEST_FIRST wins over the file" '[[ $CODE -eq 0 ]]' "got $CODE"
+printf '{"testFirst":"warn"}' > "$N/.claude/sdd-kit.json"
+mode "$T/src/Controller/FreshController.php" Write
+check "AC-4: testFirst warn from the file never denies" '[[ $CODE -eq 0 ]]' "got $CODE"
+printf '{"testFirst":"bogus"}' > "$N/.claude/sdd-kit.json"
+mode "$T/src/Controller/FreshController.php" Write
+check "AC-1: an invalid testFirst is reported once on stderr naming testFirst" '[[ $(grep -c testFirst <<<"$ERR") -eq 1 ]]' "got: $ERR"
+rm -f "$N/.claude/sdd-kit.json"
+
 echo "drupal-lint.sh"
 
 # PATH for the lint runs: the tools the hook needs, plus stubs, so host php and ddev are controlled.

@@ -21,9 +21,9 @@ installed add-on that has one. Every entry with `status: "pinned"` is installed 
 today `impeccable` (high risk: it pre-approves Bash and calls outside services), `stripe-best-practices`
 and `upgrade-stripe`. A pinned entry records its source, commit, license and risk notes; a `manual`
 entry is reviewed but left for you to install, and an `unverified` one is listed and skipped. The
-current status of each entry and the review checklist are in the [third-party review policy](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/third-party.md).
+current status of each entry and the review checklist are in the [third-party review policy](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/third-party.md).
 
-- Where to install and what to read first are rules 4 and 5 of the [review policy](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/third-party.md).
+- Where to install and what to read first are rules 4 and 5 of the [review policy](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/third-party.md).
 - To update one, change its pinned ref in the manifest after review and re-run the same command; never let a skill update itself.
 - A re-run moves the previous copy to `.claude/skills/<name>.backup.<stamp>`. Delete that folder once the new copy works, so Claude Code does not load both.
 
@@ -52,7 +52,7 @@ Each needs its language server installed globally and on the `PATH`: `intelephen
 
 ## Kit-reviewed picks
 
-Every entry below is in a reviewed manifest. Read the [third-party review policy](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/third-party.md) before you install any of them.
+Every entry below is in a reviewed manifest. Read the [third-party review policy](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/third-party.md) before you install any of them.
 
 | Entry | What it is and how it installs | Ships with |
 |-------|--------------------------------|------------|
@@ -93,4 +93,4 @@ Any MCP server: `claude mcp add ...`, see [MCP-SERVERS.md](MCP-SERVERS.md).
 
 Third-party code runs with your privileges. Read it, and check the license, before you install it.
 
-Rare topics: [team marketplace](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/team-marketplace.md), [mixing plugin and file-copy installs](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/docs/reference/mixing-install-modes.md).
+Rare topics: [team marketplace](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/team-marketplace.md), [mixing plugin and file-copy installs](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/mixing-install-modes.md).

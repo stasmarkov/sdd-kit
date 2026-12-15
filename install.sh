@@ -709,6 +709,12 @@ stage_skill_dirs() {
 stage_hook_scripts() {
     mkdir -p "$STAGE/scripts"
     cp "$HOOK_SCRIPTS_DIR/"*.sh "$STAGE/scripts/"
+    if [[ -f "$HOOK_SCRIPTS_DIR/workflow-cost.mjs" ]]; then
+        cp "$HOOK_SCRIPTS_DIR/workflow-cost.mjs" "$STAGE/scripts/"
+    fi
+    if [[ -f "$HOOK_SCRIPTS_DIR/sdd-kit-settings.mjs" ]]; then
+        cp "$HOOK_SCRIPTS_DIR/sdd-kit-settings.mjs" "$STAGE/scripts/"
+    fi
     if [[ -d "$HOOK_SCRIPTS_DIR/review" ]]; then
         mkdir -p "$STAGE/scripts/review"
         cp "$HOOK_SCRIPTS_DIR/review/"*.sh "$HOOK_SCRIPTS_DIR/review/"*.md "$STAGE/scripts/review/" 2>/dev/null || true
@@ -1036,10 +1042,10 @@ create_mcp_config() {
     if [[ "$INSTALL_MODE" == user ]]; then
         log_info "User-scope MCP servers are managed by the CLI. Recommended defaults:"
         log_info "  claude mcp add --scope user context7 -- npx -y @upstash/context7-mcp"
-        log_info "  claude mcp add --scope user playwright -- npx -y @playwright/mcp@0.0.83 --headless --isolated"
+        log_info "  claude mcp add --scope user playwright -- npx -y @playwright/mcp@0.0.86 --headless --isolated"
         return
     fi
-    local defaults='{"mcpServers":{"context7":{"command":"npx","args":["-y","@upstash/context7-mcp"]},"playwright":{"command":"npx","args":["-y","@playwright/mcp@0.0.83","--headless","--isolated"]}}}' tmp
+    local defaults='{"mcpServers":{"context7":{"command":"npx","args":["-y","@upstash/context7-mcp"]},"playwright":{"command":"npx","args":["-y","@playwright/mcp@0.0.86","--headless","--isolated"]}}}' tmp
     if [[ ! -f "$MCP_TARGET" ]]; then
         jq . <<<"$defaults" > "$MCP_TARGET"
         log_success "Created $MCP_TARGET (context7, playwright)"

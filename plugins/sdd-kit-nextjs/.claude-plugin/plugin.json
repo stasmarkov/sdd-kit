@@ -1,6 +1,6 @@
 {
   "name": "sdd-kit-nextjs",
-  "version": "4.6.0",
+  "version": "4.8.0",
   "description": "Next.js add-on: nextjs-frontend-dev agent, Next.js, TypeScript and Tailwind skills, path-scoped rules and the Next.js and Nuxt stack manifests.",
   "author": {
     "name": "Stas Markov"
@@ -12,6 +12,9 @@
     "typescript",
     "tailwind"
   ],
+  "engines": {
+    "claude-code": ">=2.1.305"
+  },
   "homepage": "https://stasmarkov.github.io/sdd-kit/",
   "repository": "https://github.com/stasmarkov/sdd-kit"
 }

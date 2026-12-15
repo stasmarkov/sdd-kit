@@ -1,7 +1,7 @@
 {
   "name": "sdd-kit-devenv",
-  "version": "4.6.0",
-  "description": "Dev-environment add-on: docker and ddev skills, plus an optional DDEV MCP entry. Not tied to a stack.",
+  "version": "4.8.0",
+  "description": "Dev-environment add-on: docker and ddev skills. Not tied to a stack.",
   "author": {
     "name": "Stas Markov"
   },
@@ -11,6 +11,9 @@
     "ddev",
     "devenv"
   ],
+  "engines": {
+    "claude-code": ">=2.1.305"
+  },
   "homepage": "https://stasmarkov.github.io/sdd-kit/",
   "repository": "https://github.com/stasmarkov/sdd-kit"
 }

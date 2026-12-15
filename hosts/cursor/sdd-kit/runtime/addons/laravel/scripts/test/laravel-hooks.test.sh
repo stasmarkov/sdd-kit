@@ -106,6 +106,22 @@ out=$(payload "$P/app/script.js" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/laravel-lin
 out=$(payload "$P/app/missing.php" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/laravel-lint.sh"); code=$?
 [[ $code -eq 0 && -z "$out" ]] && ok "missing file exits 0" || fail "missing file exits 0"
 
+echo "laravel-test-first.sh settings file (AC-4, MNC-2)"
+
+P=$(project fromfile)
+mkdir -p "$P/.claude"
+touch "$P/app/Http/Controllers/BarController.php"
+printf '{"testFirst":"strict"}' > "$P/.claude/sdd-kit.json"
+payload "$P/app/Http/Controllers/BarController.php" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/laravel-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 2 ]] && ok "AC-4: testFirst strict from the file blocks an existing file" || fail "AC-4: testFirst strict from the file blocks an existing file (got $code)"
+payload "$P/app/Http/Controllers/BarController.php" | SDD_KIT_TEST_FIRST=warn CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/laravel-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 0 ]] && ok "MNC-2: SDD_KIT_TEST_FIRST wins over the file" || fail "MNC-2: SDD_KIT_TEST_FIRST wins over the file (got $code)"
+printf '{"testFirst":"bogus"}' > "$P/.claude/sdd-kit.json"
+payload "$P/app/Http/Controllers/BarController.php" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/laravel-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 0 ]] && ok "an invalid file value falls back to the default" || fail "an invalid file value falls back to the default (got $code)"
+err=$(payload "$P/app/Http/Controllers/BarController.php" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/laravel-test-first.sh" 2>&1 >/dev/null)
+[[ $(grep -c 'testFirst' <<<"$err") -eq 1 ]] && ok "AC-1: an invalid testFirst is reported once on stderr naming testFirst" || fail "AC-1: an invalid testFirst is reported once on stderr naming testFirst: $err"
+
 if [[ $FAILS -gt 0 ]]; then
     printf '%d failure(s)\n' "$FAILS"
     exit 1

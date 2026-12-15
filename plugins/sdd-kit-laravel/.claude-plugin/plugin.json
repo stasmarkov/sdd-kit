@@ -1,6 +1,6 @@
 {
   "name": "sdd-kit-laravel",
-  "version": "4.6.0",
+  "version": "4.8.0",
   "description": "Laravel add-on: laravel-backend-dev agent, Laravel, Pest, Passport, DTO, service-repository, event-driven and migration skills, path-scoped rules, the contract-sync template and the Laravel stack manifest.",
   "author": {
     "name": "Stas Markov"
@@ -11,6 +11,9 @@
     "php",
     "pest"
   ],
+  "engines": {
+    "claude-code": ">=2.1.305"
+  },
   "homepage": "https://stasmarkov.github.io/sdd-kit/",
   "repository": "https://github.com/stasmarkov/sdd-kit"
 }

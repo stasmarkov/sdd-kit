@@ -19,6 +19,7 @@
 #   strict             deny every guarded edit that has no test
 #   warn               never deny; warn instead
 # An unknown value behaves as new and adds a note naming the valid values.
+# With the variable unset, testFirst in .claude/sdd-kit.json sets the mode.
 #
 # Opt-out: set CLAUDE_SKIP_TEST_FIRST=1 in env.
 #
@@ -31,9 +32,23 @@ fi
 
 INPUT=$(cat)
 
+# Without SDD_KIT_TEST_FIRST, testFirst in .claude/sdd-kit.json applies (an invalid value is ignored).
+FILE_TF=""
+if [[ -z "${SDD_KIT_TEST_FIRST:-}" && -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/sdd-kit.json" ]]; then
+    FILE_TF=$(jq -r '.testFirst // empty' "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/sdd-kit.json" 2>/dev/null || true)
+    case "$FILE_TF" in
+        strict|new|warn) ;;
+        "") ;;
+        *)
+            echo "sdd-kit: .claude/sdd-kit.json testFirst \"$FILE_TF\" is not valid; use \"strict\", \"new\" or \"warn\". Using the default." >&2
+            FILE_TF=""
+            ;;
+    esac
+fi
+
 NOTE=""
-case "${SDD_KIT_TEST_FIRST:-new}" in
-    strict|new|warn) TF_MODE="${SDD_KIT_TEST_FIRST:-new}" ;;
+case "${SDD_KIT_TEST_FIRST:-${FILE_TF:-new}}" in
+    strict|new|warn) TF_MODE="${SDD_KIT_TEST_FIRST:-${FILE_TF:-new}}" ;;
     *)
         TF_MODE=new
         NOTE="SDD_KIT_TEST_FIRST='${SDD_KIT_TEST_FIRST}' is not valid; using new. Valid values: strict, new, warn."

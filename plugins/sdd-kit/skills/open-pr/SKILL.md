@@ -42,7 +42,7 @@ A PR is the last place a reviewer sees the contract before it merges. `/open-pr`
 | `--spec` | inferred from the branch | Spec reference: folder name, legacy number, ticket key, or timestamp id |
 | `--report` | newest matching file in `.ai/reports/` | Saved workflow report (path in the run's `reportPath`). With `--spec`: the ship-feature report (`.ai/reports/ship-<spec>-<timestamp>.md`), used as gate and review evidence. Alone: the fix-bug report (`.ai/reports/fix-<ticket or slug>-<timestamp>.md`) for a fix without a spec |
 | `--repos` | detected | Polyrepo map, same shape as the workflows' `repos: { backend, frontend }` |
-| `--base` | the repo's default branch | Target branch for every PR |
+| `--base` | `prBase` in `.claude/sdd-kit.json`, else `open-pr.base` in `CLAUDE.md`, else the repo's default branch | Target branch for every PR |
 | `--render`, `--dry-run` | off | Render mode: write the bodies and print the push line and the host's next step; no gh call, no commit, no push. Switches on by itself when the origin is not GitHub or gh is unavailable (see *Origin host*) |
 | `--draft` | off | Open as draft (offered automatically when the spec is not complete) |
 | `--reviewer`, `--label` | config | Passed through to `gh pr create`; repeatable |
@@ -67,6 +67,7 @@ Without `--spec`, take the ticket key from the current branch (`git branch --sho
 
 ```bash
 git -C "$REPO" fetch origin --quiet
+BASE=${BASE:-$PR_BASE}   # PR_BASE: prBase from .claude/sdd-kit.json, else open-pr.base from CLAUDE.md; empty when neither is set
 BASE=${BASE:-$(cd "$REPO" && gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)}   # gh flow only
 git -C "$REPO" log --oneline "origin/$BASE..HEAD"      # empty → no PR for this repo
 git -C "$REPO" status --porcelain                      # uncommitted work → Step 2
@@ -83,7 +84,7 @@ git -C "$REPO" status --porcelain                      # uncommitted work → St
 
 In the Bitbucket URL, percent-encode branch and base except `A-Z a-z 0-9 - _ . ~ /`. In the GitLab push line, write a `'` in the title as `'\''`.
 
-**Base without gh.** Resolve in order: `--base`, `open-pr.base` in the project `CLAUDE.md`, `git symbolic-ref --short refs/remotes/origin/HEAD` with the `origin/` prefix removed, then ask the user, naming `git remote set-head origin --auto` as the fix.
+**Base without gh.** Resolve in order: `--base`, `prBase` in `.claude/sdd-kit.json`, `open-pr.base` in the project `CLAUDE.md`, `git symbolic-ref --short refs/remotes/origin/HEAD` with the `origin/` prefix removed, then ask the user, naming `git remote set-head origin --auto` as the fix.
 
 A repo with no commits ahead of base and a clean tree gets no PR; say so in the report ("No web PR: no changes"). Each repo's role (frontend, backend) comes from the stack manifest the workflows' Detect phase reports.
 

@@ -5,6 +5,7 @@ argument-hint: "--domain=api|ui|migration|test|docs [--rubric=<path>] --target=<
 disable-model-invocation: true
 allowed-tools: Agent, Read, Write, Edit, Bash, Grep, Glob
 model: opus
+context: fork
 metadata:
   subagents: "outcomes-grader, adversarial-reviewer"
 ---

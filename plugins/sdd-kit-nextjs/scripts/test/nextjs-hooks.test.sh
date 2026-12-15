@@ -62,6 +62,33 @@ out=$(payload "$P/src/a.ts" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-lint.sh")
 out=$(payload "$P/src/b.php" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-lint.sh"); code=$?
 [[ $code -eq 0 && -z "$out" ]] && ok "a .php path exits 0 silently" || fail "a .php path exits 0 silently: $out"
 
+echo "nextjs-test-first.sh modes (AC-4, MNC-1, MNC-2)"
+
+rm -rf "$P/src/components/ui/__tests__"; rm -f "$P/src/components/ui/Button.test.tsx"
+touch "$P/src/components/ui/Button.tsx"
+payload "$P/src/components/ui/Button.tsx" | SDD_KIT_TEST_FIRST=warn CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 0 ]] && ok "SDD_KIT_TEST_FIRST=warn never denies" || fail "SDD_KIT_TEST_FIRST=warn never denies (got $code)"
+payload "$P/src/components/ui/Button.tsx" | SDD_KIT_TEST_FIRST=strict CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 2 ]] && ok "SDD_KIT_TEST_FIRST=strict denies" || fail "SDD_KIT_TEST_FIRST=strict denies (got $code)"
+payload "$P/src/components/ui/Button.tsx" | SDD_KIT_TEST_FIRST=new CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 0 ]] && ok "SDD_KIT_TEST_FIRST=new only warns for an existing file" || fail "SDD_KIT_TEST_FIRST=new only warns for an existing file (got $code)"
+payload "$P/src/components/ui/Fresh.tsx" | SDD_KIT_TEST_FIRST=new CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 2 ]] && ok "SDD_KIT_TEST_FIRST=new denies a new file" || fail "SDD_KIT_TEST_FIRST=new denies a new file (got $code)"
+mkdir -p "$P/.claude"
+printf '{"testFirst":"warn"}' > "$P/.claude/sdd-kit.json"
+payload "$P/src/components/ui/Button.tsx" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 0 ]] && ok "AC-4: testFirst warn from the file never denies" || fail "AC-4: testFirst warn from the file never denies (got $code)"
+payload "$P/src/components/ui/Button.tsx" | SDD_KIT_TEST_FIRST=strict CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 2 ]] && ok "MNC-2: SDD_KIT_TEST_FIRST wins over the file" || fail "MNC-2: SDD_KIT_TEST_FIRST wins over the file (got $code)"
+payload "$P/src/components/ui/Button.tsx" | CLAUDE_SKIP_TEST_FIRST=1 SDD_KIT_TEST_FIRST=strict CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 0 ]] && ok "CLAUDE_SKIP_TEST_FIRST=1 keeps working" || fail "CLAUDE_SKIP_TEST_FIRST=1 keeps working (got $code)"
+printf '{"testFirst":"bogus"}' > "$P/.claude/sdd-kit.json"
+err=$(payload "$P/src/components/ui/Button.tsx" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-test-first.sh" 2>&1 >/dev/null)
+payload "$P/src/components/ui/Button.tsx" | CLAUDE_PROJECT_DIR="$P" "$SCRIPTS/nextjs-test-first.sh" >/dev/null 2>&1; code=$?
+[[ $code -eq 2 ]] && ok "AC-1: an invalid testFirst falls back to strict" || fail "AC-1: an invalid testFirst falls back to strict (got $code)"
+[[ $(grep -c 'testFirst' <<<"$err") -eq 1 ]] && ok "AC-1: an invalid testFirst is reported once on stderr naming testFirst" || fail "AC-1: an invalid testFirst is reported once on stderr naming testFirst: $err"
+rm -f "$P/.claude/sdd-kit.json"
+
 if [[ $FAILS -gt 0 ]]; then
     printf '%d failure(s)\n' "$FAILS"
     exit 1

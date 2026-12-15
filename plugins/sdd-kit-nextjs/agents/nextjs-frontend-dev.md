@@ -4,6 +4,7 @@ description: Next.js frontend development agent with expertise in App Router, Se
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 effort: medium
+autoCompactWindow: 100000
 skills:
   - nextjs-15
   - typescript
@@ -51,11 +52,11 @@ The workflows hand you whole TDD build tasks, so the tests are yours too. Follow
 - **Playwright** only for journeys that cross the backend, as `e2e/<journey>.spec.ts`, run through `playwright.config.ts` (its `webServer` and `db.setup.ts` own the seeded, isolated e2e environment). `*.test.*` is Vitest, `e2e/*.spec.ts` is Playwright; keep them apart.
 
 ## 5. Verify
-Run the project's gates with the repo's package manager (`<pm>` / `<pmx>` per the `verification-gates` rule; never npm in a pnpm, yarn, or bun repo) and fix failures before reporting done:
+Run the project's gates with the repo's package manager (`<pm>` / `<pmx>` per the `verification-gates` rule; never npm in a pnpm, yarn, or bun repo) and fix failures before reporting done. Run only the test files you wrote or changed, passing their paths to the test runner; do not run the full suite, because Gates runs the full suite once:
 ```bash
 <pmx> tsc --noEmit
 <pm> run lint
-<pmx> vitest run    # or the project's test runner
+<pmx> vitest run src/x.test.ts    # only the test files you wrote or changed; Gates runs the full suite once
 <pm> run build      # catches server/client boundary errors
 ```
 

@@ -4,6 +4,7 @@ description: Use for a code or PR review before merge. Reviews finished code adv
 argument-hint: "[--depth=quick|standard|adversarial] [--task=ID | --spec=ID | --files=path | --staged | --branch=name --base=main] [--focus=security|performance|architecture|testing] [--format=markdown|json] [--critical-only] [--auto-fix] [--checklist=<level>]"
 allowed-tools: Agent, Read, Write, Edit, Bash, Grep, Glob
 model: opus
+context: fork
 metadata:
   mcp-tools: "context7"
   version: "2.0"

@@ -120,7 +120,7 @@ the kit's pin:
   "mcpServers": {
     "playwright": {
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@0.0.83", "--headless", "--isolated", "--browser", "chromium"]
+      "args": ["-y", "@playwright/mcp@0.0.86", "--headless", "--isolated", "--browser", "chromium"]
     }
   }
 }
@@ -192,7 +192,7 @@ npx --allow-git=root github:stasmarkov/sdd-kit install --project --dry-run
 npx --allow-git=root github:stasmarkov/sdd-kit install --project
 ```
 
-Add `#v4.6.0` to pin a release (`npx github:stasmarkov/sdd-kit#v4.6.0 install --project`);
+Add `#v4.8.0` to pin a release (`npx github:stasmarkov/sdd-kit#v4.8.0 install --project`);
 without a tag npx fetches the default branch. npx caches the download. The package is not
 published to npm.
 
@@ -247,7 +247,7 @@ Examples:
 | `sdd-kit-drupal` | `--stack=drupal` | `drupal-11` |
 | `sdd-kit-design` | `--with=design` | `design-ui` |
 
-Each add-on installs in plugin mode with `/plugin install <name>@sdd-kit` (listed under [Plugin mode](#plugin-mode)). On a fresh install `--with` also brings the default stacks and `devenv`; add `--stack=none` for core plus that add-on only. Laravel and Next.js are the supported stacks, Drupal and iOS are early previews, and the roadmap is in the [README](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/README.md#stacks-and-roadmap). For any other stack, run `/new-stack`.
+Each add-on installs in plugin mode with `/plugin install <name>@sdd-kit` (listed under [Plugin mode](#plugin-mode)). On a fresh install `--with` also brings the default stacks and `devenv`; add `--stack=none` for core plus that add-on only. Laravel and Next.js are the supported stacks, Drupal and iOS are early previews, and the roadmap is in the [README](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/README.md#stacks-and-roadmap). For any other stack, run `/new-stack`.
 
 Add-on templates (for example the Laravel contract-sync template) are staged to `.claude/templates/<addon>/`.
 Add-on rules and add-on `third-party.json` fragments are file-copy only: the add-on plugin folders carry them,
@@ -344,7 +344,7 @@ Moved to [Upgrading from 1.x and 2.x](upgrading-from-1x-and-2x.md#from-1x).
 | `/plugin` → **Errors** tab | Plugin components that failed to load (plugin mode) |
 | `claude plugin validate <path>` | Manifest and frontmatter problems in a plugin directory |
 
-The hooks themselves are documented in [src/hooks/README.md](https://github.com/stasmarkov/sdd-kit/blob/v4.6.0/share/hooks/README.md).
+The hooks themselves are documented in [src/hooks/README.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/share/hooks/README.md).
 
 ## Uninstalling
 

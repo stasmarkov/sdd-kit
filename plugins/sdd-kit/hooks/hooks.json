@@ -34,11 +34,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/block-dangerous.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/block-dangerous.sh",
+            "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/check-commit-msg.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/check-commit-msg.sh",
+            "onFailure": "block"
           }
         ]
       },

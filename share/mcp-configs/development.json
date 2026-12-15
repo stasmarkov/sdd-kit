@@ -12,7 +12,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@playwright/mcp@0.0.83",
+        "@playwright/mcp@0.0.86",
         "--headless",
         "--isolated"
       ],
@@ -24,18 +24,14 @@
       "description": "JetBrains IDE MCP server (symbols, inspections, refactorings, DB). Copy the exact URL from Settings > Tools > MCP Server; JetBrains still serves SSE, which the MCP spec has deprecated in favour of HTTP."
     },
     "serena": {
-      "command": "uvx",
+      "command": "serena",
       "args": [
-        "--from",
-        "git+https://github.com/oraios/serena",
-        "serena",
         "start-mcp-server",
         "--context",
         "claude-code",
-        "--project",
-        "."
+        "--project-from-cwd"
       ],
-      "description": "Optional. Semantic code navigation via LSP (requires uv)."
+      "description": "Optional. Semantic code navigation via LSP. Install first with: uv tool install -p 3.13 serena-agent"
     },
     "github": {
       "type": "http",
@@ -49,7 +45,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@cyanheads/obsidian-mcp-server"
+        "obsidian-mcp-server"
       ],
       "env": {
         "OBSIDIAN_API_KEY": "${OBSIDIAN_API_KEY}",
