@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "SDD Kit: spec-driven development for Claude Code. A stack-agnostic core plugin (/sdd front door, workflows, agents, skills, hooks) plus optional stack, preset and tool add-ons.",
-    "version": "4.8.0"
+    "version": "4.9.0"
   },
   "plugins": [
     {
@@ -110,6 +110,17 @@
         "deployment",
         "incident",
         "operations"
+      ]
+    },
+    {
+      "name": "sdd-kit-react-native",
+      "description": "React Native add-on for SDD Kit: react-native-dev agent, conventions skill, lint hook and the react-native stack manifest (Expo).",
+      "category": "development",
+      "source": "./plugins/sdd-kit-react-native",
+      "keywords": [
+        "react-native",
+        "expo",
+        "mobile"
       ]
     }
   ]

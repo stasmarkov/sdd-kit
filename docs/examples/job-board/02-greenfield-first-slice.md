@@ -94,7 +94,7 @@ Alex approves.
 
 Before any `Workflow` call, `/sdd` shows the exact call and warns that it runs many agents in
 the background. It found `product-brief.md` in the session folder, so it passes it as `brief`
-([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/plugins/sdd-kit/skills/sdd/SKILL.md), Step 4c):
+([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/plugins/sdd-kit/skills/sdd/SKILL.md), Step 4c):
 
 ```js
 Workflow({ name: "sdd-kit:greenfield-build", args: {

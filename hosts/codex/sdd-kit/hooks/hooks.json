@@ -101,6 +101,11 @@
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/runtime/hooks/dispatch.mjs\" PostToolUse --host codex --hook nextjs-lint.sh",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/runtime/hooks/dispatch.mjs\" PostToolUse --host codex --hook react-native-lint.sh",
+            "timeout": 30
           }
         ]
       },

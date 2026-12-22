@@ -70,3 +70,4 @@ Every skill the kit and its add-ons ship, with how to invoke it. Start spec-driv
 | `health-check` | ops plugin | `/health-check` |  | Verify system health across the app, database, cache, queues, disk, and external services, and report a pass/warn/fail summary. Use when… |
 | `incident` | ops plugin | `/incident` (manual only) |  | Run an incident response workflow: open an incident record, triage by severity, investigate logs and recent deploys, mitigate, resolve,… |
 | `rollback` | ops plugin | `/rollback` (manual only) |  | Roll back a deployment safely: capture current state, identify the known-good target, revert code and migrations under maintenance mode,… |
+| `react-native` | react-native plugin | auto only | 2026-12-21 | Conventions for React Native apps built with Expo - folders, Expo Router, API client, phone functions, offline data, tests with Jest and… |

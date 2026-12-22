@@ -1,0 +1,151 @@
+{
+  "name": "react-native",
+  "order": 60,
+  "role": "frontend",
+  "detect": "package.json with expo and react-native in dependencies; for a new or empty folder, an idea or a stack hint that names React Native or Expo for it. A repo with next in dependencies is never this stack",
+  "agent": {
+    "name": "react-native-dev",
+    "plugin": "sdd-kit-react-native"
+  },
+  "conventions": [
+    "Expo managed project and TypeScript strict",
+    "routes in src/app with Expo Router, everything else outside it",
+    "one API client, screens never call the network directly",
+    "phone functions behind small wrappers with a web version",
+    "no server components, no Tailwind, no DOM elements"
+  ],
+  "gates": [
+    {
+      "name": "ESLint",
+      "command": "./node_modules/.bin/eslint .",
+      "kind": "lint",
+      "requires": "node_modules/.bin/eslint"
+    },
+    {
+      "name": "tsc",
+      "command": "./node_modules/.bin/tsc --noEmit",
+      "kind": "types",
+      "requires": "node_modules/.bin/tsc"
+    },
+    {
+      "name": "Jest",
+      "command": "./node_modules/.bin/jest --ci",
+      "kind": "test",
+      "requires": "node_modules/.bin/jest"
+    },
+    {
+      "name": "Bundle",
+      "command": "./node_modules/.bin/expo export --platform all",
+      "kind": "build",
+      "requires": "node_modules/.bin/expo"
+    },
+    {
+      "name": "npm audit",
+      "command": "npm audit --audit-level=critical",
+      "kind": "security",
+      "requires": "package-lock.json"
+    }
+  ],
+  "debugPatterns": [
+    "console.log(",
+    "debugger"
+  ],
+  "sourceDirs": [
+    "src/"
+  ],
+  "explore": [
+    {
+      "what": "Routes and screens",
+      "where": "src/app/**/*.tsx, src/features/**"
+    },
+    {
+      "what": "API client and types",
+      "where": "src/api/**"
+    },
+    {
+      "what": "Phone functions",
+      "where": "src/device/**"
+    },
+    {
+      "what": "Shared interface parts and theme",
+      "where": "src/ui/**"
+    },
+    {
+      "what": "Tests",
+      "where": "src/**/*.test.ts, src/**/*.test.tsx"
+    }
+  ],
+  "testIntegrity": {
+    "testPaths": [
+      "[.](test|spec)[.][jt]sx?$",
+      "(^|/)__tests__/",
+      "(^|/)[.]maestro/"
+    ],
+    "skipMarkers": [
+      ".skip(",
+      ".only(",
+      "xit(",
+      "xdescribe(",
+      "test.todo("
+    ]
+  },
+  "security": {
+    "skills": [
+      "api-security"
+    ],
+    "riskPaths": [
+      "(^|/)app[.](json|config[.][jt]s)$",
+      "(^|/)eas[.]json$",
+      "(^|/)src/(api|device)/",
+      "(^|/)package(-lock)?[.]json$"
+    ]
+  },
+  "skills": {
+    "conventions": [
+      "react-native",
+      "accessibility"
+    ],
+    "testing": [
+      "react-native"
+    ],
+    "scaffold": [
+      "react-native"
+    ]
+  },
+  "packageManagers": [
+    {
+      "name": "npm",
+      "lockfiles": [
+        "package-lock.json"
+      ],
+      "run": "npm",
+      "exec": "npx"
+    }
+  ],
+  "scaffold": {
+    "command": "npx create-expo-app@latest --template default --no-agents-md",
+    "tooling": [
+      "follow references/scaffold.md of the react-native skill step by step",
+      "ESLint 9 with eslint-config-expo in eslint.config.js",
+      "TypeScript strict with jest and expo/types in compilerOptions.types",
+      "Jest with the jest-expo preset, React Native Testing Library and one passing screen test",
+      "the demo screens of the template removed before the first gate run"
+    ]
+  },
+  "ci": {
+    "services": [],
+    "setup": [
+      "npm ci"
+    ]
+  },
+  "devUrl": "http://localhost:8081",
+  "visual": "playwright-mcp",
+  "acceptance": "start the API and the Expo web preview, then drive the journey in the browser at a width of 390 px. Calls, calendar and notifications do not exist in a browser: check that the wrapper was called with the right data and list the step for a check on a real phone",
+  "contractSync": {
+    "consumer": true
+  },
+  "markers": [
+    "app.json",
+    "app.config.*"
+  ]
+}

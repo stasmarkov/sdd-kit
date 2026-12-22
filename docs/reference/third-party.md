@@ -28,7 +28,7 @@ Skills, plugins, and MCP servers run with your privileges, and their payload is 
 
 | Component | Status | Notes |
 |---|---|---|
-| `impeccable` (skill) | pinned `skill-v4.8.0` | Apache-2.0. **High risk:** Node scripts pre-approved in `allowed-tools`; contacts impeccable.style (version check that prompts an unpinned `npx impeccable update`, and it sends your concept choice back); image generation sends prompts to OpenAI using `OPENAI_API_KEY`. The globally installed copy matched no tagged release: it had been updated in place. |
+| `impeccable` (skill) | pinned `skill-v4.9.0` | Apache-2.0. **High risk:** Node scripts pre-approved in `allowed-tools`; contacts impeccable.style (version check that prompts an unpinned `npx impeccable update`, and it sends your concept choice back); image generation sends prompts to OpenAI using `OPENAI_API_KEY`. The globally installed copy matched no tagged release: it had been updated in place. |
 | 13 design skills (taste-skill, soft, minimalist, brutalist, redesign, output, gpt-taste, stitch, brandkit, imagegen-web/mobile, image-to-code, taste-skill-v1) | unverified | No license, no author, no source in the files. Not installable from the kit. Four have 800–1,465-line SKILL.md files. Replace with licensed alternatives, or pin them once an upstream with a license is identified. |
 | Plugins: figma, frontend-design, postman, context7, security-guidance, pr-review-toolkit | recommended | Official marketplace; versions recorded in the manifest. |
 | Plugins: phpstorm-plugin, caveman | recommended | Third-party marketplaces, pinned commits recorded. Both ship hooks; caveman also adds a status line. |

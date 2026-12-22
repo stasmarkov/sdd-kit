@@ -218,6 +218,9 @@ resolve_dir() {
 # Succeeds when branch $1 is protected for remote $3 of the repository at $2. Called while set -f is
 # on, so the variable's globs match branch names and are never expanded against files.
 is_protected() {
+    # Bracket ranges such as [a-z] follow the locale's collation; C matches by byte value, as the
+    # workflow runtime does, so hotFix is not caught by hot[a-z]ix.
+    local LC_ALL=C
     local name=$1 default pattern patterns=() extra
     case "$name" in
         main|master) return 0 ;;

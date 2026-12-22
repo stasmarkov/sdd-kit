@@ -3,7 +3,7 @@
 
 Dev-environment add-on: docker and ddev skills. Not tied to a stack.
 
-- Version: 4.8.0
+- Version: 4.9.0
 - Keywords: docker, ddev, devenv
 
 ## Install
@@ -16,4 +16,4 @@ Dev-environment add-on: docker and ddev skills. Not tied to a stack.
 ## Learn more
 
 - [Docs site](https://stasmarkov.github.io/sdd-kit/)
-- [Worked example: Hireboard](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/examples/job-board/README.md)
+- [Worked example: Hireboard](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/examples/job-board/README.md)

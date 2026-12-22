@@ -46,6 +46,11 @@
       "name": "sdd-kit-ops",
       "source": "hosts/cursor/sdd-kit-ops",
       "description": "Operations add-on for Laravel applications: deploy, rollback, feature flags, health checks, incident response, and ops analysis agents."
+    },
+    {
+      "name": "sdd-kit-react-native",
+      "source": "hosts/cursor/sdd-kit-react-native",
+      "description": "React Native add-on for SDD Kit: react-native-dev agent, conventions skill, lint hook and the react-native stack manifest (Expo)."
     }
   ]
 }

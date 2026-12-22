@@ -1,0 +1,16 @@
+{
+  "name": "sdd-kit-react-native",
+  "version": "4.9.0",
+  "description": "React Native add-on for SDD Kit: react-native-dev agent, conventions skill, lint hook and the react-native stack manifest (Expo).",
+  "displayName": "SDD Kit react-native",
+  "author": {
+    "name": "Stas Markov"
+  },
+  "homepage": "https://github.com/stasmarkov/sdd-kit",
+  "keywords": [
+    "sdd",
+    "spec-driven-development"
+  ],
+  "skills": "./skills/",
+  "agents": "./agents/"
+}

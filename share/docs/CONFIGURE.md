@@ -59,7 +59,7 @@ into the settings file of its scope; plugin mode takes them from the plugin inst
 ## Hooks
 
 The kit's core hooks block destructive commands and force pushes to main, check commit messages, scan written files for secrets and fetched content for prompt injection, and save session state across compaction. Stack add-ons can add a test-first hook and a lint hook. Some of them have an environment-variable switch; the
-[hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/share/hooks/README.md) lists each hook with its switch, or how to remove it.
+[hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/share/hooks/README.md) lists each hook with its switch, or how to remove it.
 Set a switch under `env` in a settings file. `"disableAllHooks": true` turns every hook off for a while. In plugin mode the
 plugin's hooks apply to the whole session and cannot be edited, so use the switches or `"disableAllHooks": true`.
 
@@ -88,7 +88,7 @@ write; do not rely on network sandboxing as a security control. To opt in to a s
 
 A conservative stack-neutral deny list to copy into your own `settings.json`, in plugin or
 file-copy mode (a plugin's `settings.json` does not apply these keys; see
-[plugin-mode.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/plugin-mode.md#limitation-no-plugin-permissions-or-env)):
+[plugin-mode.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/plugin-mode.md#limitation-no-plugin-permissions-or-env)):
 
 ```json
 {
@@ -131,7 +131,7 @@ A stack manifest (`stack.json`) is the only thing that makes a stack; `/new-stac
 approval. A manifest from anywhere else (a project or user `stacks/*.json`, or a third-party
 plugin's `stack.json`) runs its gate commands only after you approve it with `/stack-trust`;
 until then workflows report `not run (untrusted manifest)`. Fields and trust rules:
-[stack-manifest.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/stack-manifest.md).
+[stack-manifest.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/stack-manifest.md).
 
 **Read rules for overlay stacks.** Workflows read four locations outside the project: the trust
 store, the user stacks directory, the installed plugin list and the plugin cache that holds each
@@ -165,4 +165,4 @@ no write scope: a rerun stays a step you take in the Bitbucket UI. Without crede
 asks you to paste the failing step's log, or runs the failing command locally with
 `/fix-ci local "<failing command>"`.
 
-Rare topics: [Models and cost](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/effort-guidelines.md) (default agent caps, model tiers and effort per phase), [multi-repo projects](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/docs/reference/multi-repo.md).
+Rare topics: [Models and cost](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/effort-guidelines.md) (default agent caps, model tiers and effort per phase), [multi-repo projects](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/multi-repo.md).

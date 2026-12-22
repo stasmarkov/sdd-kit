@@ -32,7 +32,7 @@ the plugin's `hooks/hooks.json`, not your `settings.json`.
 
 **The installer stops with "jq is required".** Install jq (`brew install jq` or `apt-get install jq`); the hook scripts need it too.
 
-**An old 1.x command name is not found.** The 1.x names redirect to the current skill and go in a later release; the 2.0.0 entry of the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/CHANGELOG.md) lists the renames. The old create-spec name, for instance, is now `/write-spec`.
+**An old 1.x command name is not found.** The 1.x names redirect to the current skill and go in a later release; the 2.0.0 entry of the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/CHANGELOG.md) lists the renames. The old create-spec name, for instance, is now `/write-spec`.
 
 **Spec ids collide.** Use a ticket key (`spec-PROJ-123-...`) or let the timestamp id apply; never number specs by hand ([Spec IDs](specification-system.md#spec-ids-and-folder-names)).
 

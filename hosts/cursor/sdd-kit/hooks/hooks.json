@@ -48,6 +48,10 @@
       {
         "command": "node ./runtime/hooks/dispatch.mjs afterFileEdit --host cursor --hook nextjs-lint.sh",
         "timeout": 30
+      },
+      {
+        "command": "node ./runtime/hooks/dispatch.mjs afterFileEdit --host cursor --hook react-native-lint.sh",
+        "timeout": 30
       }
     ],
     "sessionEnd": [

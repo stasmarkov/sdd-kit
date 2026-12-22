@@ -83,6 +83,7 @@ The core plugin is stack-neutral. Stack knowledge lives in add-on plugins; the p
 /plugin install sdd-kit-devenv@sdd-kit   # docker and ddev skills
 /plugin install sdd-kit-ops@sdd-kit      # deploy, rollback, feature flags, health checks, incidents
 /plugin install sdd-kit-ios@sdd-kit      # iOS/Swift agent and skills
+/plugin install sdd-kit-react-native@sdd-kit  # React Native (Expo) agent, skill, lint hook
 /plugin install sdd-kit-drupal@sdd-kit   # Drupal 10/11 agent, skills, hooks
 /plugin install sdd-kit-design@sdd-kit   # UI/UX agent and /design-ui
 ```
@@ -192,7 +193,7 @@ npx --allow-git=root github:stasmarkov/sdd-kit install --project --dry-run
 npx --allow-git=root github:stasmarkov/sdd-kit install --project
 ```
 
-Add `#v4.8.0` to pin a release (`npx github:stasmarkov/sdd-kit#v4.8.0 install --project`);
+Add `#v4.9.0` to pin a release (`npx github:stasmarkov/sdd-kit#v4.9.0 install --project`);
 without a tag npx fetches the default branch. npx caches the download. The package is not
 published to npm.
 
@@ -204,7 +205,7 @@ published to npm.
 | `--user` | Install into `~/.claude` (all projects). Paths in installed docs are rewritten to `~/.claude/` |
 | `--minimal` | Spec-driven core only: the main-path skills and agents listed under [Minimal vs full](#minimal-vs-full) |
 | `--full` | Everything in core. This is the default |
-| `--stack=LIST` | Stack add-ons to install, comma-separated, or `none` for core only. Default on a fresh `--project` install: the stack the installer detects in the project root (or one level down when the root matches nothing), else `laravel,nextjs` (see below); `laravel,nextjs` with `--user`; the installed stacks on an upgrade. Other stacks: `drupal`, `ios`. An add-on that is not a stack (`devenv`, `ops`, `design`) is rejected with a hint to use `--with` |
+| `--stack=LIST` | Stack add-ons to install, comma-separated, or `none` for core only. Default on a fresh `--project` install: the stack the installer detects in the project root (or one level down when the root matches nothing), else `laravel,nextjs` (see below); `laravel,nextjs` with `--user`; the installed stacks on an upgrade. Other stacks: `drupal`, `ios`, `react-native`. An add-on that is not a stack (`devenv`, `ops`, `design`) is rejected with a hint to use `--with` |
 | `--with=LIST` | Add optional add-ons, comma-separated: `devenv`, `ops`, `design`, plus any stack add-on. `--with=none` skips the default `devenv` on a fresh install |
 | `--prune` | On an upgrade, remove installed add-ons that are not selected. Without it, flags and prompt answers only add, and unselected add-ons are kept. Modified files are never deleted, and everything removed is backed up |
 | `--third-party` | Also install the pinned third-party skills from `share/settings/third-party.json` in the clone (plus the add-ons' `third-party.json` fragments) and print the recommended plugin commands. Policy: [third-party.md](third-party.md) |
@@ -244,10 +245,11 @@ Examples:
 | `sdd-kit-devenv` | `--with=devenv` | `ddev`, `docker` |
 | `sdd-kit-ops` | `--with=ops` | `deploy`, `rollback`, `feature-flag`, `health-check`, `incident` |
 | `sdd-kit-ios` | `--stack=ios` | `ios-native`, `swift-testing` |
+| `sdd-kit-react-native` | `--stack=react-native` | `react-native` |
 | `sdd-kit-drupal` | `--stack=drupal` | `drupal-11` |
 | `sdd-kit-design` | `--with=design` | `design-ui` |
 
-Each add-on installs in plugin mode with `/plugin install <name>@sdd-kit` (listed under [Plugin mode](#plugin-mode)). On a fresh install `--with` also brings the default stacks and `devenv`; add `--stack=none` for core plus that add-on only. Laravel and Next.js are the supported stacks, Drupal and iOS are early previews, and the roadmap is in the [README](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/README.md#stacks-and-roadmap). For any other stack, run `/new-stack`.
+Each add-on installs in plugin mode with `/plugin install <name>@sdd-kit` (listed under [Plugin mode](#plugin-mode)). On a fresh install `--with` also brings the default stacks and `devenv`; add `--stack=none` for core plus that add-on only. Laravel and Next.js are the supported stacks, Drupal, iOS and React Native are early previews, and the roadmap is in the [README](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/README.md#stacks-and-roadmap). For any other stack, run `/new-stack`.
 
 Add-on templates (for example the Laravel contract-sync template) are staged to `.claude/templates/<addon>/`.
 Add-on rules and add-on `third-party.json` fragments are file-copy only: the add-on plugin folders carry them,
@@ -344,7 +346,7 @@ Moved to [Upgrading from 1.x and 2.x](upgrading-from-1x-and-2x.md#from-1x).
 | `/plugin` → **Errors** tab | Plugin components that failed to load (plugin mode) |
 | `claude plugin validate <path>` | Manifest and frontmatter problems in a plugin directory |
 
-The hooks themselves are documented in [src/hooks/README.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/share/hooks/README.md).
+The hooks themselves are documented in [src/hooks/README.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/share/hooks/README.md).
 
 ## Uninstalling
 

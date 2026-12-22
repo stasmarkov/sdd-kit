@@ -29,3 +29,4 @@ Every agent the kit and its add-ons ship, with its model and the plugin it comes
 | `incident-responder` | ops plugin | sonnet | Triage incidents, coordinate response, manage communication, and ensure proper incident resolution for production issues. Use when a… |
 | `ops-analyst` | ops plugin | haiku | Read-only operations analyst for Laravel and Next.js applications with three modes - monitor (health checks, metrics, anomaly detection,… |
 | `rollback-specialist` | ops plugin | sonnet | Execute safe rollbacks, manage database migration reversals, and coordinate emergency recovery procedures. Use when a deploy must be… |
+| `react-native-dev` | react-native plugin | sonnet | React Native developer for Expo apps with Expo Router, TypeScript, a typed API client and Jest with React Native Testing Library. Use when… |

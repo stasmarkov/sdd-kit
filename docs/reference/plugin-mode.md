@@ -84,7 +84,7 @@ with the team) or `~/.claude/settings.json` (personal); the stack-neutral entrie
 
 All of the kit's hooks are global, so plugin mode keeps them: the core's in `hooks/hooks.json`
 and each add-on's in its own `hooks/hooks.json`. Every hook, with what it does and how to tune or
-disable it, is in [src/hooks/README.md](https://github.com/stasmarkov/sdd-kit/blob/v4.8.0/share/hooks/README.md).
+disable it, is in [src/hooks/README.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/share/hooks/README.md).
 
 ## Verifying an install
 

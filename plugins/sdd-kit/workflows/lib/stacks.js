@@ -93,6 +93,23 @@ export const STACKS = {
     visual: 'simulator',
     acceptance: 'boot a simulator (xcrun simctl boot), install & launch the app, assert via a UI test or an xcrun simctl screenshot',
   },
+  'react-native': {
+    role: 'frontend',
+    detect: 'package.json with expo and react-native in dependencies; for a new or empty folder, an idea or a stack hint that names React Native or Expo for it. A repo with next in dependencies is never this stack',
+    agent: 'react-native-dev',
+    conventions: ['Expo managed project and TypeScript strict', 'routes in src/app with Expo Router, everything else outside it', 'one API client, screens never call the network directly', 'phone functions behind small wrappers with a web version', 'no server components, no Tailwind, no DOM elements'],
+    gates: [
+      { name: 'ESLint', command: './node_modules/.bin/eslint .' },
+      { name: 'tsc', command: './node_modules/.bin/tsc --noEmit' },
+      { name: 'Jest', command: './node_modules/.bin/jest --ci' },
+      { name: 'Bundle', command: './node_modules/.bin/expo export --platform all' },
+      { name: 'npm audit', command: 'npm audit --audit-level=critical' },
+    ],
+    debugPatterns: ['console.log(', 'debugger'],
+    devUrl: 'http://localhost:8081',
+    visual: 'playwright-mcp',
+    acceptance: 'start the API and the Expo web preview, then drive the journey in the browser at a width of 390 px. Calls, calendar and notifications do not exist in a browser: check that the wrapper was called with the right data and list the step for a check on a real phone',
+  },
   other: {
     role: 'fullstack',
     detect: 'no recognized manifest — infer from whatever build/lint/test tooling exists',
@@ -130,6 +147,9 @@ export const STACK_TRAITS = {
     buildGateGuard: 'Build gate and the dev server: `next build` writes the same .next/ directory a running `next dev` serves from, and later phases browse {devUrl}. Before the build, note whether {devUrl} responds (curl -s -o /dev/null -w \'%{http_code}\' \'{devUrl}\', with the URL in single quotes). If next.config reads distDir from an environment variable, point the build at a separate directory (e.g. .next-gate) and delete it afterwards. Otherwise, after the build, run curl -s -o /dev/null \'{devUrl}\' again; if it responded before and does not now, restart the dev server in the background with the repo\'s dev script, wait until it responds, and say so in the Build gate\'s details.',
     contractConsumer: true,
     scaffoldSkipGates: ['tests'],
+  },
+  'react-native': {
+    contractConsumer: true,
   },
 }
 export const STACK_EXTRAS = {
@@ -398,6 +418,45 @@ export const STACK_EXTRAS = {
       riskPaths: ['\\.entitlements$', '(^|/)Info\\.plist$', '(^|/)Keychain', '(^|/)Podfile(\\.lock)?$', '(^|/)Package\\.resolved$'],
     },
   },
+  'react-native': {
+    gates: {
+      ESLint: { kind: 'lint', requires: 'node_modules/.bin/eslint' },
+      tsc: { kind: 'types', requires: 'node_modules/.bin/tsc' },
+      Jest: { kind: 'test', requires: 'node_modules/.bin/jest' },
+      Bundle: { kind: 'build', requires: 'node_modules/.bin/expo' },
+      'npm audit': { kind: 'security', requires: 'package-lock.json' },
+    },
+    skills: {
+      conventions: ['react-native', 'accessibility'],
+      testing: ['react-native'],
+      scaffold: ['react-native'],
+    },
+    scaffold: {
+      command: 'npx create-expo-app@latest --template default --no-agents-md',
+      tooling: ['follow references/scaffold.md of the react-native skill step by step', 'ESLint 9 with eslint-config-expo in eslint.config.js', 'TypeScript strict with jest and expo/types in compilerOptions.types', 'Jest with the jest-expo preset, React Native Testing Library and one passing screen test', 'the demo screens of the template removed before the first gate run'],
+    },
+    ci: { services: [], setup: ['npm ci'] },
+    markers: ['app.json', 'app.config.*'],
+    packageManagers: [
+      { name: 'npm', lockfiles: ['package-lock.json'], run: 'npm', exec: 'npx' },
+    ],
+    sourceDirs: ['src/'],
+    explore: [
+      { what: 'Routes and screens', where: 'src/app/**/*.tsx, src/features/**' },
+      { what: 'API client and types', where: 'src/api/**' },
+      { what: 'Phone functions', where: 'src/device/**' },
+      { what: 'Shared interface parts and theme', where: 'src/ui/**' },
+      { what: 'Tests', where: 'src/**/*.test.ts, src/**/*.test.tsx' },
+    ],
+    testIntegrity: {
+      testPaths: ['[.](test|spec)[.][jt]sx?$', '(^|/)__tests__/', '(^|/)[.]maestro/'],
+      skipMarkers: ['.skip(', '.only(', 'xit(', 'xdescribe(', 'test.todo('],
+    },
+    security: {
+      skills: ['api-security'],
+      riskPaths: ['(^|/)app[.](json|config[.][jt]s)$', '(^|/)eas[.]json$', '(^|/)src/(api|device)/', '(^|/)package(-lock)?[.]json$'],
+    },
+  },
   other: {
     docImpact: {
       endpoint: ['(^|/)routes?/', '(^|/)openapi[^/]*\\.(ya?ml|json)$', '(^|/)swagger[^/]*\\.(ya?ml|json)$'],
@@ -419,6 +478,7 @@ export const AGENT_PLUGIN = {
   'drupal-backend-dev': 'sdd-kit-drupal',
   'nextjs-frontend-dev': 'sdd-kit-nextjs',
   'ios-mobile-dev': 'sdd-kit-ios',
+  'react-native-dev': 'sdd-kit-react-native',
 }
 export const CORE_AGENTS = [
   'adversarial-reviewer', 'api-architect', 'changelog-writer', 'code-explorer',
@@ -426,9 +486,16 @@ export const CORE_AGENTS = [
   'outcomes-grader', 'performance-tester', 'requirements-analyst', 'security-auditor',
   'security-hunter', 'test-writer',
 ]
-export const FIRST_PARTY_FILES = { drupal: ['drupal'], ios: ['ios'], laravel: ['laravel'], nextjs: ['nextjs', 'nuxt'] }
+export const FIRST_PARTY_FILES = {
+  drupal: ['drupal'],
+  ios: ['ios'],
+  laravel: ['laravel'],
+  nextjs: ['nextjs', 'nuxt'],
+  'react-native': ['react-native'],
+}
 export const FIRST_PARTY_PLUGINS = [
   'sdd-kit-drupal', 'sdd-kit-ios', 'sdd-kit-laravel', 'sdd-kit-nextjs',
+  'sdd-kit-react-native',
 ]
 export const FIRST_PARTY_HASHES = {
   drupal: '84a2dc7dcef6c1f1e0a26f7ea940c546d22b273453a6645482e5a3918f6a3ada',
@@ -436,12 +503,14 @@ export const FIRST_PARTY_HASHES = {
   laravel: '3e16ca6d67effb631671c0b8c5777c5e6e4157e0a87d2d1bc1c5e3708ac6d605',
   nextjs: 'e65e27004e2c4ea85acb074c0bc37c066768f0cf9f373e94297d094e86977645',
   nuxt: 'fec759b91ee44eec49a4c4c1b50493770856c54a155d0ff367a1dddec013ed19',
+  'react-native': '7a1e1b2f8b2297a82c59e6a77a2072914c8709f0cef9ac0080c7c4d95586c8f0',
 }
 export const FIRST_PARTY_FILE_HASHES = {
   drupal: '84a2dc7dcef6c1f1e0a26f7ea940c546d22b273453a6645482e5a3918f6a3ada',
   ios: '5d0c6a57a8da31bd811e2e14e264ff3252ec789f1d450d7fb1c6c42ba11f59c5',
   laravel: '3e16ca6d67effb631671c0b8c5777c5e6e4157e0a87d2d1bc1c5e3708ac6d605',
   nextjs: 'b4a646262a8b650b5ee300bffd5b31bdf6e6381f6a5c58d3a89908b4bc10e723',
+  'react-native': '7a1e1b2f8b2297a82c59e6a77a2072914c8709f0cef9ac0080c7c4d95586c8f0',
 }
 export const DEV_URL_HOSTS = [
   'ddev.site',
@@ -484,7 +553,7 @@ export const HOSTS = {
     skillsDir: '.cursor/skills',
   },
 }
-export const KIT_VERSION = '4.8.0'
+export const KIT_VERSION = '4.9.0'
 export const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
 
 // Keys inlined at build time. Overlay manifests can never replace them.

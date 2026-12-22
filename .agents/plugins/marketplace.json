@@ -99,6 +99,18 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Developer Tools"
+    },
+    {
+      "name": "sdd-kit-react-native",
+      "source": {
+        "source": "local",
+        "path": "./hosts/codex/sdd-kit-react-native"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
     }
   ]
 }

@@ -7,6 +7,18 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.9.0] - 2026-12-22
+
+A React Native add-on: SDD Kit can now plan, build and check Expo apps.
+
+### Added
+
+- **`sdd-kit-react-native` add-on** (`--stack=react-native`, or `/plugin install sdd-kit-react-native@sdd-kit`). It holds the `react-native-dev` agent, the `react-native` skill (folders, Expo Router, API client, phone-function wrappers with web versions, offline data, and `references/` for the scaffold and the tests), a PostToolUse hook that runs ESLint on each edited file of an Expo repo (found by walking up to the nearest `package.json`, so it also works from a workspace folder), and the `react-native` stack manifest. Its gates are ESLint, `tsc --noEmit`, Jest, `expo export --platform all` and `npm audit --audit-level=critical`. Detect picks it for a repo with `expo` and `react-native` in its dependencies and never for one with `next`. Browser checks run against the Expo web preview at 390 px; calls, calendar and notifications are listed for a check on a real phone. Tested with Expo SDK 58 and React Native 0.88.
+
+### Fixed
+
+- **Protected-branch globs match the same branches everywhere.** Under a UTF-8 locale, bash ranges such as `[a-z]` in `SDD_KIT_PROTECTED_BRANCHES` or `protectedBranches` also matched capital letters, so `block-dangerous.sh` blocked force pushes to `hotFix/a` for `hot[a-z]ix/*` while the workflows treated it as unprotected. The hook now matches by byte value, like the workflows.
+
 ## [4.8.0] - 2026-12-14
 
 One settings file and a one-command setup: `.claude/sdd-kit.json` holds the repos, cost profile, commit style and other project settings, and `/sdd-init` writes it. Every plugin now requires Claude Code 2.1.305 or later.
