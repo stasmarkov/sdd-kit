@@ -59,7 +59,7 @@ into the settings file of its scope; plugin mode takes them from the plugin inst
 ## Hooks
 
 The kit's core hooks block destructive commands and force pushes to main, check commit messages, scan written files for secrets and fetched content for prompt injection, and save session state across compaction. Stack add-ons can add a test-first hook and a lint hook. Some of them have an environment-variable switch; the
-[hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/share/hooks/README.md) lists each hook with its switch, or how to remove it.
+[hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/share/hooks/README.md) lists each hook with its switch, or how to remove it.
 Set a switch under `env` in a settings file. `"disableAllHooks": true` turns every hook off for a while. In plugin mode the
 plugin's hooks apply to the whole session and cannot be edited, so use the switches or `"disableAllHooks": true`.
 

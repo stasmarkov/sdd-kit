@@ -20,7 +20,7 @@
     {
       "name": "sdd-kit-devenv",
       "source": "hosts/cursor/sdd-kit-devenv",
-      "description": "Dev-environment add-on: docker and ddev skills. Not tied to a stack."
+      "description": "Dev-environment add-on: docker, ddev and ddev-worktree skills. Not tied to a stack."
     },
     {
       "name": "sdd-kit-drupal",

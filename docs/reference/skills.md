@@ -46,6 +46,7 @@ Every skill the kit and its add-ons ship, with how to invoke it. Start spec-driv
 | `write-docs` | core | `/write-docs` | 2026-11-11 | Use to document business rules, APIs or architecture from the code, import external docs (--import), or audit docs against conventions… |
 | `write-spec` | core | `/write-spec` | 2026-11-11 | Use to plan a feature or change before coding, or to revise a spec. Writes spec-lite.md and tasks.md with acceptance criteria; XS work… |
 | `design-ui` | design plugin | `/design-ui` |  | Design UI/UX for a feature: user flows, component hierarchy, state management, data fetching, and accessibility, producing a UI design… |
+| `ddev-worktree` | devenv plugin | `/ddev-worktree` (manual only) | 2026-12-22 | Makes, lists and removes a separate copy of a DDEV project (git worktree, own DDEV project, address and database) for urgent work while… |
 | `ddev` | devenv plugin | `/ddev` | 2026-11-21 | DDEV local development environment for PHP and Node.js projects (Drupal, Laravel, Next.js and others). Use for container management,… |
 | `docker` | devenv plugin | `/docker` | 2026-10-22 | Docker and Compose for application containers. Not for DDEV projects (use the ddev skill). Use for Dockerfiles, compose setup, and… |
 | `drupal-11` | drupal plugin | `/drupal-11` | 2026-11-21 | Drupal 10.3+ and 11 module development patterns. Use for entities, services, plugins, hooks, tests, and backend architecture decisions. |

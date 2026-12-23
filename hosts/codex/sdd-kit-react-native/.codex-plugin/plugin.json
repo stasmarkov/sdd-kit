@@ -1,6 +1,6 @@
 {
   "name": "sdd-kit-react-native",
-  "version": "4.9.0",
+  "version": "4.10.0",
   "description": "React Native add-on for SDD Kit: react-native-dev agent, conventions skill, lint hook and the react-native stack manifest (Expo).",
   "skills": "./skills/",
   "requires_local_executor": true,

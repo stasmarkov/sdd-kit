@@ -1,0 +1,1284 @@
+#!/usr/bin/env python3
+"""ddev-worktree: a separate, disposable copy of a DDEV project for one task.
+
+    ddev-worktree new fix-login       make the copy: git worktree + own DDEV + own database
+    ddev-worktree list                show the copies of this project
+    ddev-worktree remove fix-login    show what would be deleted; add --yes to delete it
+    ddev-worktree leftovers           find what is left of copies deleted by hand
+
+Works for any DDEV project with PostgreSQL, MySQL or MariaDB. Needs docker,
+git 2.31 or newer, DDEV 1.25.4 or newer and Python 3.9 or newer. No other packages.
+
+Two promises:
+  * The original checkout, its files and its database are only read. The one file
+    written there is a temporary snapshot, which is deleted before the command ends.
+  * Nothing that holds your work is deleted without --yes, and uncommitted work
+    also needs --discard-changes. Branches with commits of their own always stay.
+"""
+
+import argparse
+import contextlib
+import fcntl
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import stat
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+VERSION = "0.1.0"
+MIN_DDEV = (1, 25, 4)  # first release with `ddev start --seed-snapshot`
+MIN_GIT = (2, 31)  # first release with `git rev-parse --path-format=absolute`
+MIN_PYTHON = (3, 9)
+OVERRIDE = "config.zz-worktree.local.yaml"
+ENV_OVERRIDE = "config.zz-worktree-env.local.yaml"
+COMPOSE = "docker-compose.zz-worktree.yaml"
+OPTIONS = ".ddev-worktree.json"
+SNAPSHOT_PREFIX = "ddevwt-"
+
+# Local files that git ignores but a project cannot run without. Matched against
+# the end of the path. A project can add more in .worktreeinclude.
+LOCAL_FILES = (
+    ".env", ".env.*", "auth.json",
+    "settings.php", "settings.local.php", "settings.*.php", "sites.php",
+    "services.yml", "*.services.yml", "services.local.yml",
+    "wp-config.php", "wp-config-local.php", "app/etc/env.php",
+    ".ddev/config.local.y*ml", ".ddev/config.*.local.y*ml",
+)
+NEVER_COPY = ("settings.ddev.php", OVERRIDE, ENV_OVERRIDE)
+DEPENDENCY_DIRS = {"vendor", "node_modules", "bower_components"}
+TEXT_LIMIT = 2_000_000
+
+
+class Stop(Exception):
+    """Something the person has to know. Printed without a traceback."""
+
+
+def say(text=""):
+    with contextlib.suppress(BrokenPipeError):  # `| head` must not stop a deletion half-way
+        print(text, flush=True)
+
+
+# --- running other programs ----------------------------------------------------
+
+def environment(**extra):
+    """Ours without GIT_*: a git hook sets those, and they would point git at another repository."""
+    return {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **extra}
+
+
+def run(argv, cwd=None, check=True, given=""):
+    try:
+        done = subprocess.run([str(a) for a in argv], cwd=cwd, env=environment(DDEV_NONINTERACTIVE="true"),
+                              text=True, errors="replace", input=given, capture_output=True)
+    except FileNotFoundError:
+        raise Stop(f"{argv[0]} is not installed or not in PATH.")
+    if check and done.returncode:
+        detail = (done.stderr + "\n" + done.stdout).strip()[-1500:]
+        raise Stop(f"Failed: {' '.join(str(a) for a in argv)}\n{detail}".rstrip())
+    return done
+
+
+def git(root, *args, check=True):
+    return run(["git", "-C", root, *args], check=check).stdout
+
+
+def ignored(root, items):
+    """Those of the paths that git ignores in this checkout. A tracked file is never ignored."""
+    items = list(items)
+    if not items:
+        return set()
+    done = run(["git", "-C", root, "check-ignore", "-z", "--stdin"], check=False, given="\0".join(items) + "\0")
+    if done.returncode > 1:  # 1 only means that none of them is ignored
+        raise Stop(f"git check-ignore failed in {root}: {done.stderr.strip()}")
+    return set(filter(None, done.stdout.split("\0")))
+
+
+def ddev_json(cwd, *args):
+    done = run(["ddev", "--json-output", *args], cwd=cwd)
+    found = None
+    for line in done.stdout.splitlines():
+        with contextlib.suppress(ValueError):
+            value = json.loads(line)
+            if isinstance(value, dict) and "raw" in value:
+                found = value["raw"]
+    if found is None:
+        raise Stop(f"ddev {' '.join(args)} gave no readable answer.")
+    return found
+
+
+def ddev_projects(cwd):
+    # An empty list is reported without "raw" by some versions, so ask loosely.
+    done = run(["ddev", "--json-output", "list"], cwd=cwd)
+    for line in done.stdout.splitlines():
+        with contextlib.suppress(ValueError):
+            value = json.loads(line)
+            if isinstance(value, dict) and isinstance(value.get("raw"), list):
+                return {item["name"]: item for item in value["raw"]}
+    return {}
+
+
+def check_versions():
+    """Stop when Python or git is too old to run the rest safely.
+
+    Python comes first, and nothing before this check may need a newer Python.
+    """
+    if sys.version_info[:2] < MIN_PYTHON:
+        found = ".".join(map(str, sys.version_info[:3]))
+        raise Stop(f"Python {found} is too old: ddev-worktree needs Python "
+                   f"{'.'.join(map(str, MIN_PYTHON))} or newer (found at {sys.executable}).")
+    version = re.search(r"(\d+)\.(\d+)(\.\d+)?", run(["git", "--version"]).stdout)
+    if version and (int(version[1]), int(version[2])) < MIN_GIT:
+        raise Stop(f"git {version[0]} is too old: ddev-worktree needs git "
+                   f"{'.'.join(map(str, MIN_GIT))} or newer (found at {shutil.which('git')}). "
+                   "Install a newer git or put it first in PATH.")
+
+
+# --- finding out where we are --------------------------------------------------
+
+class Repo:
+    """The repository around the current directory, seen from its original checkout."""
+
+    def __init__(self, start, ddev_dir=None):
+        top = run(["git", "-C", start, "rev-parse", "--show-toplevel"], check=False)
+        if top.returncode:
+            raise Stop("This is not a git repository. Run the command inside the project.")
+        here = Path(top.stdout.rstrip("\n")).resolve()
+        self.common = Path(
+            git(here, "rev-parse", "--path-format=absolute", "--git-common-dir").rstrip("\n")
+        ).resolve()
+        self.main = Path(self.worktrees(here)[0]["worktree"]).resolve()
+        if not (self.main / ".git").exists():
+            raise Stop("A bare repository has no original checkout to copy from.")
+        self.receipts = self.common / "ddev-worktree"
+        inside = Path(start).resolve()
+        inside = inside.relative_to(here) if inside.is_relative_to(here) else Path(".")
+        self.rel = self.find_ddev(inside, ddev_dir)
+        self.root = self.main / self.rel
+
+    def find_ddev(self, inside, chosen):
+        def has(rel):
+            return (self.main / rel / ".ddev/config.yaml").is_file()
+
+        if chosen:
+            rel = Path(chosen)
+            if rel.is_absolute() or ".." in rel.parts or not has(rel):
+                raise Stop(f"No .ddev/config.yaml in {chosen} (give a folder inside the repository).")
+            return rel
+        for rel in [inside, *inside.parents]:
+            if has(rel):
+                return rel
+        tracked = git(self.main, "ls-files", "-z", "--", ":(glob)**/.ddev/config.yaml").split("\0")
+        found = sorted({Path(p).parent.parent for p in tracked if p})
+        if len(found) == 1:
+            return found[0]
+        if found:
+            raise Stop("Several DDEV projects here, choose one with --ddev-dir: "
+                       + ", ".join(map(str, found)))
+        for parent in self.main.parents:
+            if (parent / ".ddev/config.yaml").is_file() and parent != Path.home():
+                raise Stop(f"DDEV is set up in {parent}, outside this git repository. "
+                           "This layout is not supported yet.")
+        raise Stop("No .ddev/config.yaml in this repository.")
+
+    @staticmethod
+    def worktrees(root):
+        entries, entry = [], {}
+        # No -z: it needs git 2.36, and older versions are still common (macOS /usr/local/bin).
+        for field in git(root, "worktree", "list", "--porcelain").split("\n"):
+            if field:
+                key, _, value = field.partition(" ")
+                entry[key] = value
+            elif entry:
+                entries.append(entry)
+                entry = {}
+        return entries
+
+    def registered(self, path):
+        """Git's own entry for this worktree, or None."""
+        for entry in self.worktrees(self.main)[1:]:
+            if Path(entry["worktree"]).resolve() == Path(path).resolve():
+                return entry
+        return None
+
+    # A receipt is written before anything is made, and lives in .git, so it
+    # survives when someone deletes the folder of the copy by hand.
+    def load(self, slug):
+        if not re.fullmatch(r"[a-z0-9-]+", slug):  # a path must not choose the file
+            return None
+        path = self.receipts / f"{slug}.json"
+        return json.loads(path.read_text()) if path.is_file() else None
+
+    def all(self):
+        return [json.loads(p.read_text()) for p in sorted(self.receipts.glob("*.json"))]
+
+    def save(self, receipt):
+        self.receipts.mkdir(exist_ok=True)
+        path = self.receipts / f"{receipt['slug']}.json"
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(receipt, indent=2) + "\n")
+        os.replace(temporary, path)
+
+    def forget(self, receipt):
+        (self.receipts / f"{receipt['slug']}.json").unlink(missing_ok=True)
+
+    @contextlib.contextmanager
+    def lock(self):
+        self.receipts.mkdir(exist_ok=True)
+        with (self.receipts / "lock").open("a") as stream:
+            try:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise Stop("Another ddev-worktree command is running for this repository.")
+            yield
+
+
+def check_ddev(cwd):
+    text = ddev_json(cwd, "version").get("DDEV version", "")
+    match = re.match(r"v?(\d+)\.(\d+)\.(\d+)", text)
+    if not match or tuple(map(int, match.groups())) < MIN_DDEV:
+        raise Stop(f"DDEV {'.'.join(map(str, MIN_DDEV))} or newer is needed, found {text or 'unknown'}.")
+
+
+def slugify(text, limit=24):
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    if not slug:
+        raise Stop("The name needs at least one letter a-z or digit.")
+    if len(slug) > limit:
+        slug = slug[: limit - 5].rstrip("-") + "-" + hashlib.sha256(slug.encode()).hexdigest()[:4]
+    return slug
+
+
+# --- what has to differ in the copy --------------------------------------------
+
+class Swap:
+    """Replaces the names that belong to the original project with the copy's own."""
+
+    def __init__(self, main, project, main_root, copy_root):
+        self.main, self.project = main["name"], project
+        primary = next((h for h in main["hostnames"] if h.startswith(self.main + ".")), None)
+        self.tld = primary[len(self.main) + 1:] if primary else "ddev.site"
+        self.hosts = {}
+        for host in main["hostnames"]:
+            host = host[2:] if host.startswith("*.") else host
+            self.hosts[host] = self.new_host(host)
+        self.wildcards = {h[2:] for h in main["hostnames"] if h.startswith("*.")}
+        self.services = sorted(set(main.get("services") or {}) | {"web", "db"})
+
+        parts = []
+        for index, host in enumerate(sorted(self.hosts, key=len, reverse=True)):
+            # Also matches the escaped form used in patterns: site\.ddev\.site
+            body = rf"(?P<e{index}>\\{{0,2}})\.".join([re.escape(host.split(".")[0]), ""])
+            body += rf"(?P=e{index})\.".join(map(re.escape, host.split(".")[1:]))
+            parts.append(rf"(?P<h{index}>(?<![A-Za-z0-9-]){body}(?![A-Za-z0-9-]|\\{{0,2}}\.[A-Za-z0-9]))")
+        self.order = sorted(self.hosts, key=len, reverse=True)
+        services = "|".join(map(re.escape, self.services))
+        self.container = re.compile(
+            rf"(?<![A-Za-z0-9-])ddev-{re.escape(self.main)}(?=-(?:{services})(?![A-Za-z0-9-]))")
+        self.host = re.compile("|".join(parts))
+        self.path = re.compile(r"(?<![A-Za-z0-9._-])" + re.escape(str(main_root)) + r"(?![A-Za-z0-9._-])")
+        self.copy_root = str(copy_root)
+
+    def new_host(self, host):
+        name = host[: -len(self.tld) - 1] if host.endswith("." + self.tld) else None
+        if name == self.main:
+            return f"{self.project}.{self.tld}"
+        if name and name.endswith("." + self.main):
+            return f"{name[:-len(self.main)]}{self.project}.{self.tld}"
+        # Another name of the same site: shop.ddev.site, or a full domain such as shop.test
+        label = name if name else host.replace(".", "-")
+        return f"{label}.{self.project}.{self.tld}"
+
+    def text(self, value):
+        """Returns the new text and how many places changed."""
+        count = 0
+
+        def host(match):
+            nonlocal count
+            count += 1
+            for index, old in enumerate(self.order):
+                if match.group(f"h{index}") is not None:
+                    return self.hosts[old].replace(".", match.group(f"e{index}") + ".")
+            return match.group(0)
+
+        def fixed(new):
+            def replace(_):
+                nonlocal count
+                count += 1
+                return new
+            return replace
+
+        value = self.path.sub(fixed(self.copy_root), value)
+        value = self.container.sub(fixed(f"ddev-{self.project}"), value)
+        value = self.host.sub(host, value)
+        return value, count
+
+
+def read_text(path):
+    try:
+        if path.stat().st_size > TEXT_LIMIT:
+            return None
+        with path.open(encoding="utf-8", newline="") as stream:
+            return stream.read()
+    except (UnicodeDecodeError, OSError):
+        return None
+
+
+def write_text(path, text):
+    if path.exists() and not os.access(path, os.W_OK):
+        path.chmod(path.stat().st_mode | stat.S_IWUSR)
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        stream.write(text)
+
+
+def digest(path):
+    if not path.is_file():
+        return None
+    total = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            total.update(block)
+    return total.hexdigest()
+
+
+def fingerprint(path):
+    """What the receipt keeps about a file, to tell later whether someone edited it."""
+    if not path.is_file():
+        return None
+    info = path.stat()
+    return [info.st_size, info.st_mtime_ns, digest(path)]
+
+
+def edited(path, before):
+    """Like git, trusts an equal size and time, and reads the file only when they differ."""
+    if before is None or not path.is_file():
+        return before is not None or path.is_file()
+    info = path.stat()
+    return [info.st_size, info.st_mtime_ns] != before[:2] and digest(path) != before[2]
+
+
+def within(worktree, relative):
+    """False when a symlink, committed or copied, leads from this path out of the copy."""
+    return (worktree / relative).resolve().is_relative_to(worktree.resolve())
+
+
+def inside(worktree, relative):
+    if not within(worktree, relative):
+        raise Stop(f"{relative} leads out of the copy through a symlink, to {(worktree / relative).resolve()}. "
+                   "Nothing is written there.")
+    return worktree / relative
+
+
+def local_files(main):
+    """Git-ignored files of the original that the copy needs, as relative paths."""
+    def listing(*args):
+        return set(filter(None, git(main, "ls-files", "-z", "--others", "--ignored", *args).split("\0")))
+
+    # Folders come as one entry. One that is ignored as a whole (vendor, web/core, var)
+    # belongs to a package and is not opened. One that only holds ignored files is.
+    listed = listing("--exclude-standard", "--directory")
+    folders = {i for i in listed if i.endswith("/")}
+    mixed = folders - ignored(main, folders)
+    found = listed - folders
+    if mixed:
+        found |= listing("--exclude-standard", "--", *(f":(literal){m}" for m in sorted(mixed)))
+    chosen = {i for i in found if not DEPENDENCY_DIRS & set(Path(i).parts)
+              and not i.endswith(("/", ".example", ".sample"))
+              and any(fnmatch.fnmatch("/" + i, "*/" + pattern) for pattern in LOCAL_FILES)}
+    whole = ignored(main, {f"{p}/" for c in chosen for p in Path(c).parents if str(p) != "."})
+    chosen = {c for c in chosen if not any(c.startswith(w) for w in whole)}
+    include = main / ".worktreeinclude"
+    if include.is_file():  # the same file Claude Code reads for its own worktrees
+        chosen |= ignored(main, listing(f"--exclude-from={include}"))
+    return sorted(c for c in chosen if Path(c).name not in NEVER_COPY)
+
+
+def clone(source, target):
+    """Copy a file or folder, sharing disk space where the file system can."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if source.is_dir():
+        flags = ["-cR"] if sys.platform == "darwin" else ["-a", "--reflink=auto"]
+        if run(["cp", *flags, source, target], check=False).returncode:
+            shutil.rmtree(target, ignore_errors=True)
+            shutil.copytree(source, target, symlinks=True)
+    else:
+        shutil.copy2(source, target)  # follows a symlink, so the copy never shares the file
+
+
+class Options:
+    """Optional .ddev-worktree.json next to .ddev, for what cannot be guessed."""
+
+    KEYS = {"copy", "env", "replace", "hosts_in", "setup"}
+
+    def __init__(self, text="{}"):
+        try:
+            data = json.loads(text)
+        except ValueError as error:
+            raise Stop(f"{OPTIONS} is not valid JSON: {error}")
+        if not isinstance(data, dict) or set(data) - self.KEYS:
+            raise Stop(f"{OPTIONS} may only hold: {', '.join(sorted(self.KEYS))}.")
+        self.copy = self.strings(data, "copy")
+        self.hosts_in = self.strings(data, "hosts_in")
+        self.setup = self.strings(data, "setup")
+        self.env = data.get("env", {})
+        if not isinstance(self.env, dict) or not all(isinstance(pairs, dict) for pairs in self.env.values()):
+            raise Stop(f'{OPTIONS}: env must look like {{".env": {{"KEY": "value"}}}}.')
+        for key, value in (pair for pairs in self.env.values() for pair in pairs.items()):
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", key):
+                raise Stop(f"{OPTIONS}: {key!r} is not a name for an environment variable.")
+            if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+                raise Stop(f"{OPTIONS}: the value of {key} must be text or a number.")
+        self.replace = data.get("replace", [])
+        if not isinstance(self.replace, list) or not all(
+                isinstance(rule, dict) and set(rule) == {"file", "from", "to"}
+                and all(isinstance(v, str) for v in rule.values()) and rule["from"] for rule in self.replace):
+            raise Stop(f'{OPTIONS}: replace must be a list of {{"file": "...", "from": "...", "to": "..."}}.')
+        for item in [*self.copy, *self.env, *self.hosts_in, *(r["file"] for r in self.replace)]:
+            parts = Path(item).parts
+            if not parts or Path(item).is_absolute() or ".." in parts or ".git" in map(str.lower, parts):
+                raise Stop(f"{OPTIONS}: {item!r} must be a path inside the project.")
+
+    @staticmethod
+    def strings(data, key):
+        value = data.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            raise Stop(f"{OPTIONS}: {key} must be a list of texts.")
+        return value
+
+
+def read_options(repo, commit):
+    """The options of the commit the copy starts from, or else those of the original."""
+    done = run(["git", "-C", repo.main, "show", f"{commit}:{(repo.rel / OPTIONS).as_posix()}"], check=False)
+    if not done.returncode:
+        return Options(done.stdout)
+    path = repo.root / OPTIONS
+    return Options(path.read_text(encoding="utf-8")) if path.is_file() else Options()
+
+
+def fill(text, swap, slug):
+    """Puts the copy's names into a text from the options."""
+    for key, value in {"{name}": swap.project, "{slug}": slug, "{host}": f"{swap.project}.{swap.tld}",
+                       "{main_name}": swap.main, "{main_host}": f"{swap.main}.{swap.tld}"}.items():
+        text = text.replace(key, value)
+    return text
+
+
+def set_env(text, key, value):
+    if re.search(r"[\r\n]", value) or "`" in value and "'" in value:
+        raise Stop(f"{OPTIONS}: the value of {key} cannot be written safely to an env file.")
+    if "`" in value:  # runs a command inside double quotes, and not every reader knows \` there
+        value = f"'{value}'"
+    elif re.search(r"[\s#\"'$\\]", value):
+        value = '"' + re.sub(r'(["$\\])', r"\\\1", value) + '"'
+    line = f"{key}={value}"
+    changed, count = re.subn(rf"(?m)^(export[ \t]+)?{re.escape(key)}=[^\r\n]*",
+                             lambda old: (old[1] or "") + line, text)
+    if count:
+        return changed
+    end = "\r\n" if "\r\n" in text else "\n"
+    before = text.rstrip("\r\n")
+    return (before + end if before else "") + line + end
+
+
+def ddev_configs(folder):
+    ddev = folder / ".ddev"
+    return [p for p in [ddev / "config.yaml", *sorted(ddev.glob("config.*.y*ml"))]
+            if p.is_file() and p.name not in (OVERRIDE, ENV_OVERRIDE)]
+
+
+def config_value(folder, key, default=""):
+    value = default
+    for path in ddev_configs(folder):
+        match = re.search(rf"(?m)^{key}:\s*[\"']?([^\"'#\n]*)", path.read_text())
+        if match:
+            value = match.group(1).strip()
+    return value
+
+
+def web_environment(text):
+    """The items of web_environment in one DDEV config file, block or [inline] list."""
+    start = re.search(r"(?m)^web_environment:", text)
+    if not start:
+        return []
+    rest, items = text[start.end():], []
+    quoted = r""""(?:\\.|[^"\\\n])*"|'(?:''|[^'\n])*'"""
+    inline = re.match(r"(?:\s|#[^\n]*)*\[", rest)
+    if inline:
+        token = rf"""#[^\n]*|{quoted}|\]|[^\s,\]#"'](?:[^,\]\n#]|(?<!\s)#)*"""
+        for found in re.finditer(token, rest[inline.end():]):
+            if found[0] == "]":
+                break
+            if not found[0].startswith("#"):
+                items.append(found[0])
+    else:
+        for line in rest.split("\n")[1:]:
+            item = re.match(rf"\s*-[ \t]+({quoted}|(?:[^#\n]|(?<!\s)#)*)", line)
+            if item:
+                items.append(item[1])
+            elif not re.match(r"\s*(#|$)", line):
+                break
+    return [unquote(item.strip()) for item in items]
+
+
+def unquote(value):
+    if value.startswith('"'):
+        with contextlib.suppress(ValueError):
+            return json.loads(value)
+        return value[1:-1]
+    return value[1:-1].replace("''", "'") if value.startswith("'") else value
+
+
+def shared_volumes(folder):
+    """Volumes with a fixed name in add-on files: both projects would write into them."""
+    found = []
+    for path in sorted((folder / ".ddev").glob("docker-compose.*.y*ml")):
+        section, name, external = None, None, False
+        for line in path.read_text().splitlines() + ["end:"]:
+            if re.match(r"\S", line) and not line.startswith("#"):
+                if name and not external:
+                    found.append((path.name, name))
+                section, name, external = line.split(":")[0], None, False
+            elif section == "volumes":
+                if re.match(r"\s{1,4}[\w.-]+:\s*$", line) and not re.match(r"\s+(name|external)", line):
+                    if name and not external:
+                        found.append((path.name, name))
+                    name, external = None, False
+                match = re.match(r"\s+name:\s*[\"']?([^\"'\s#]+)", line)
+                if match and "$" not in match.group(1):
+                    name = match.group(1)
+                if re.match(r"\s+external:\s*true", line):
+                    external = True
+    return found
+
+
+def fixed_ports(folder):
+    found = []
+    for path in sorted((folder / ".ddev").glob("docker-compose.*.y*ml")):
+        for match in re.finditer(r"(?m)^\s+-\s*[\"']?(?:[\d.]+:)?(\d{2,5}):\d{2,5}[\"']?\s*$",
+                                 path.read_text()):
+            found.append((path.name, match.group(1)))
+    return found
+
+
+def write_ddev_overrides(repo, root, worktree, swap):
+    """The copy's own DDEV identity, in files that git does not see."""
+    late = [p.name for p in ddev_configs(root) if p.name > OVERRIDE]
+    if late:
+        raise Stop(f".ddev/{late[0]} is read after our settings and could undo them. Rename it.")
+    names = [new[: -len(swap.tld) - 1] for old, new in swap.hosts.items()
+             if new != f"{swap.project}.{swap.tld}"]
+    names += ["*." + swap.hosts[h][: -len(swap.tld) - 1] for h in swap.wildcards]
+    lines = [
+        "# Written by ddev-worktree. Do not commit. Delete with: ddev-worktree remove",
+        "override_config: true",
+        f"name: {swap.project}",
+        f"project_tld: {swap.tld}",
+        "additional_hostnames: " + json.dumps(sorted(names)),
+        "additional_fqdns: []",
+    ]
+    lines += [f'{key}: ""' for key in ("host_db_port", "host_webserver_port", "host_https_port",
+                                       "host_mailpit_port", "host_xhgui_port")]
+    ours = {n: (repo.rel / ".ddev" / n).as_posix() for n in (OVERRIDE, ENV_OVERRIDE, COMPOSE)}
+    inside(worktree, ours[OVERRIDE]).write_text("\n".join(lines) + "\n")
+
+    # Environment variables set in config.yaml can name the original's address too.
+    # A later file wins over an earlier one, so only the last value of a name counts.
+    last, variables = {}, {}
+    for path in ddev_configs(root):
+        text = path.read_text()
+        items = web_environment(text)
+        if items and re.search(r"(?m)^override_config:\s*true\b", text):
+            last.clear()
+        last.update((key.strip(), value.strip()) for key, _, value in (i.partition("=") for i in items))
+    for key, old in last.items():
+        value, count = swap.text(old)
+        if count:
+            variables[key] = value
+    if variables:
+        items = "".join(f"  - {json.dumps(f'{k}={v}')}\n" for k, v in variables.items())
+        inside(worktree, ours[ENV_OVERRIDE]).write_text(
+            "# Written by ddev-worktree. Do not commit.\nweb_environment:\n" + items)
+
+    # A worktree's .git is a pointer to the original repository. Show that folder,
+    # read-only, to the web container, or git and composer patches fail in there.
+    if worktree == root:
+        pointer = json.dumps(f"{repo.common}:{repo.common}:ro".replace("$", "$$"))
+        inside(worktree, ours[COMPOSE]).write_text(
+            "# Written by ddev-worktree. Do not commit.\nservices:\n  web:\n    volumes:\n"
+            f"      - {pointer}\n      - ../.git:/var/www/html/.git:ro\n")
+    hide(repo, ours.values(), worktree)
+    return variables
+
+
+def hide(repo, items, worktree):
+    """Keep files that we brought out of `git status` and out of a commit.
+
+    Only this repository's private list changes. It counts for the original too, so a file
+    that the original shows as untracked is left visible.
+    """
+    there = {i for i in items if (worktree / i).exists()}
+    known = {i for i in there if (repo.main / i).exists()}
+    if worktree != repo.main:
+        there -= known - ignored(repo.main, known)
+    needed = sorted(there - ignored(worktree, there))
+    if needed:
+        path = repo.common / "info/exclude"
+        path.parent.mkdir(exist_ok=True)
+        before = path.read_text() if path.exists() else ""
+        lines = ["/" + re.sub(r"([\\*?\[\]]| $)", r"\\\1", item) for item in needed]
+        path.write_text(before + ("" if before.endswith("\n") or not before else "\n")
+                        + "\n".join(lines) + "\n")
+
+
+def change_tracked(worktree, relative, text):
+    """Change a committed file only here, so that a fix can never commit it."""
+    write_text(worktree / relative, text)
+    git(worktree, "update-index", "--skip-worktree", "--", relative)
+
+
+def adapt(repo, worktree, receipt, swap, options, kind):
+    """Bring local files over and swap the addresses. Returns what changed, and notes for the report."""
+    root = worktree / repo.rel
+    changed, notes = {}, []
+    tracked = set(git(worktree, "ls-files", "-z").split("\0"))
+    under = lambda item: (repo.rel / item).as_posix()
+    fit = lambda text: fill(text, swap, receipt["slug"])
+    brought = []
+
+    inside(worktree, under(".ddev"))
+    if not (root / ".ddev/config.yaml").is_file():
+        skip = shutil.ignore_patterns("db_snapshots", ".*", "traefik", "mutagen", "xhprof")
+        shutil.copytree(repo.root / ".ddev", root / ".ddev", dirs_exist_ok=True, ignore=skip)
+        brought = [p.relative_to(worktree).as_posix() for p in (root / ".ddev").rglob("*") if p.is_file()]
+        notes.append("This branch has no .ddev folder, so it was brought from the original. Do not commit it.")
+
+    for item in options.copy:
+        if (repo.root / item).exists() and not (root / item).exists():
+            inside(worktree, under(item))
+            clone(repo.root / item, root / item)
+    copied = []
+    for item in local_files(repo.main):
+        parent = Path(item).parent
+        if within(worktree, item) and (worktree / parent).resolve() == worktree.resolve() / parent:
+            copied.append(item)
+        else:
+            notes.append(f"{item} was not brought: in this branch a symlink leads from there to another place.")
+    for item in copied:
+        if not (worktree / item).exists():
+            clone(repo.main / item, worktree / item)
+
+    def put(item, text, count):
+        # Git knows a file by its real path, not by a path through a symlink.
+        item = inside(worktree, item).resolve().relative_to(worktree.resolve()).as_posix()
+        if item in tracked:
+            change_tracked(worktree, item, text)
+        else:
+            write_text(worktree / item, text)
+        changed[item] = changed.get(item, 0) + count
+
+    # 1. Local files: swap everything that names the original.
+    for item in copied:
+        if re.match(r"(.*/)?\.ddev/config", item):
+            continue
+        text = read_text(worktree / item)
+        if text is not None:
+            new, count = swap.text(text)
+            if count:
+                put(item, new, count)
+
+    # 2. Committed files. Usually only reported. Changed when they would connect the
+    #    copy to the original's containers, or when the project cannot work otherwise.
+    forced = [under(i) for i in options.hosts_in]
+    if kind.startswith("drupal"):  # sites.php picks the site, settings.php can refuse unknown hosts
+        sites = under(Path(receipt["docroot"]) / "sites")
+        forced += [f"{sites}/sites.php", f"{sites}/*/settings*.php"]
+    needles = [f"ddev-{swap.main}-"]
+    for host in swap.hosts:
+        needles += [host, host.replace(".", "\\."), host.replace(".", "\\\\.")]
+    hits = git(worktree, "grep", "-lzIF", *[a for n in needles for a in ("-e", n)], check=False)
+    for item in filter(None, hits.split("\0")):
+        document = Path(item).suffix.lower() in (".md", ".txt", ".rst")
+        if re.match(r"(.*/)?\.ddev/config[^/]*\.ya?ml$", item) or document:
+            continue
+        text = read_text(worktree / item)
+        if text is None:
+            continue
+        new, count = swap.text(text)
+        if not count:
+            continue
+        if swap.container.search(text) or any(fnmatch.fnmatch(item, f) for f in forced):
+            put(item, new, count)
+        else:
+            notes.append(f"{item} still names the original's address ({count} place(s)). It is committed, "
+                         f"so it was left alone. To swap it in copies, add it to hosts_in in {OPTIONS}.")
+    if kind.startswith("drupal"):
+        for site in sorted((root / receipt["docroot"] / "sites").glob("*/settings.php")):
+            if site.parent.name in swap.hosts:
+                notes.append(f"Drupal finds sites/{site.parent.name} by its folder name, which is the original's "
+                             "address. Map the copy's address to it in sites/sites.php.")
+
+    # 3. The project's own list.
+    for rule in options.replace:
+        text = read_text(root / rule["file"])
+        old = fit(rule["from"])
+        if text is not None and old in text:
+            put(under(rule["file"]), text.replace(old, fit(rule["to"])), text.count(old))
+        else:
+            notes.append(f"{OPTIONS}: nothing to replace in {rule['file']}.")
+    for file, pairs in options.env.items():
+        text = read_text(root / file)
+        if text is None and (root / file).exists():
+            notes.append(f"{OPTIONS}: {file} could not be read as text, so it was left alone.")
+            continue
+        text = text or ""
+        for key, value in pairs.items():
+            text = set_env(text, key, fit(str(value)))
+        put(under(file), text, len(pairs))
+
+    local = {*copied, *changed} - tracked - set(brought)
+    hide(repo, local, worktree)  # the branch may not ignore .env or auth.json, and they hold secrets
+    receipt["local"] = {i: fingerprint(worktree / i) for i in sorted(local)}
+    receipt["hidden"] = {i: fingerprint(worktree / i) for i in changed if i in tracked}
+    receipt["brought"] = {i: fingerprint(worktree / i) for i in brought}
+    return changed, notes
+
+
+# --- database -------------------------------------------------------------------
+
+def tables(cwd, engine):
+    """{database: number of tables}, read-only, for either kind of server."""
+    if engine == "postgres":
+        names = "select datname from pg_database where not datistemplate and datname <> 'postgres'"
+        count = ("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace "
+                 "where c.relkind in ('r','p') and n.nspname not in ('pg_catalog','information_schema') "
+                 "and n.nspname not like 'pg_toast%'")
+        # One trip into the container for all databases. psql must not read the list of names.
+        script = ('set -e; names=$(psql -U db -d db -Atc "$1"); printf "%s\\n" "$names" | while IFS= read -r name; '
+                  'do number=$(psql -U db -d "$name" -Atc "$2" </dev/null); printf "%s\\t%s\\n" "$name" "$number"; done')
+        argv = ["sh", "-c", script, "sh", names, count]
+    else:
+        argv = ["mysql", "-uroot", "-proot", "-N", "-B", "-e",
+                "select table_schema, count(*) from information_schema.tables where table_schema not in "
+                "('mysql','sys','performance_schema','information_schema') group by table_schema"]
+    rows = run(["ddev", "exec", "-s", "db", "--raw", "--", *argv], cwd=cwd).stdout.splitlines()
+    return {name: int(number) for name, number in (row.rsplit("\t", 1) for row in rows)}
+
+
+@contextlib.contextmanager
+def seed(repo, main, choice, slug):
+    """Gives `ddev start` a snapshot to fill the new database from."""
+    folder = repo.root / ".ddev/db_snapshots"
+    if choice == "empty":
+        yield None
+    elif choice != "copy":
+        suffix = f"-{main['database_type']}_{main['database_version']}."
+        path = Path(choice).expanduser()
+        found = [path] if path.is_file() else sorted(folder.glob(f"{choice}{suffix}*"))
+        if len(found) != 1:
+            raise Stop(f"No snapshot named {choice} for {main['database_type']} {main['database_version']}. "
+                       "See: ddev snapshot --list")
+        yield found[0].resolve()
+    else:
+        name = f"{SNAPSHOT_PREFIX}{slug}-{secrets.token_hex(4)}"
+        try:
+            say("Copying the database (the original keeps running)...")
+            run(["ddev", "--skip-hooks", "snapshot", f"--name={name}"], cwd=repo.root)
+            found = list(folder.glob(name + "-*"))
+            if len(found) != 1:
+                raise Stop("DDEV did not write the snapshot it was asked for.")
+            yield found[0].resolve()
+        finally:
+            for path in folder.glob(name + "-*"):
+                path.unlink()
+
+
+# --- new --------------------------------------------------------------------------
+
+def base_commit(repo, asked, fetch):
+    if asked:
+        ref = asked
+    else:
+        remote = git(repo.main, "remote").split()
+        if fetch and "origin" in remote:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                subprocess.run(["git", "-C", str(repo.main), "-c", "core.askPass=true", "fetch", "-q", "origin"],
+                               timeout=30, stdin=subprocess.DEVNULL, capture_output=True,
+                               env=environment(GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -oBatchMode=yes"))
+        head = git(repo.main, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD", check=False).strip()
+        options = [head] if head else []
+        options += ["origin/main", "origin/master", "main", "master"]
+        ref = next((o for o in options if not run(
+            ["git", "-C", repo.main, "rev-parse", "-q", "--verify", o + "^{commit}"], check=False).returncode), None)
+        if not ref:
+            raise Stop("Could not tell which branch to start from. Name it with --base.")
+    done = run(["git", "-C", repo.main, "rev-parse", "-q", "--verify", ref + "^{commit}"], check=False)
+    if done.returncode:
+        raise Stop(f"There is no commit or branch named {ref}.")
+    return ref, done.stdout.strip()
+
+
+def install_dependencies(repo, root):
+    """Reuse the original's vendor folder when the lock file is the same, then let Composer check it."""
+    where = config_value(root, "composer_root")
+    lock, folder = Path(where) / "composer.lock", Path(where) / "vendor"
+    if not (root / where / "composer.json").is_file() or (root / folder / "autoload.php").is_file() \
+            and git(root, "ls-files", "--", str(folder)).strip():
+        return
+    if not (root / folder).exists() and (repo.root / folder / "autoload.php").is_file() \
+            and digest(root / lock) and digest(root / lock) == digest(repo.root / lock):
+        clone(repo.root / folder, root / folder)
+    say("Installing Composer packages...")
+    run(["ddev", "composer", "install", "--no-interaction"], cwd=root)
+
+
+def new(repo, args):
+    # The checks for a free name hold only while no other session can take it.
+    with contextlib.nullcontext() if args.dry_run else repo.lock():
+        make(repo, args)
+
+
+def make(repo, args):
+    slug = slugify(args.name)
+    check_ddev(repo.main)
+    main = ddev_json(repo.root, "describe")
+    if Path(main["approot"]).resolve() != repo.root:
+        raise Stop(f"DDEV knows this project at {main['approot']}, not at {repo.root}.")
+    engine = main.get("database_type") or ""
+    has_db = bool(engine) and "db" in (main.get("services") or {"db": 1})
+    if args.db == "copy" and has_db and main["status"] != "running":
+        raise Stop(f"{main['name']} is not running, so its database cannot be copied. "
+                   "Start it, or use --db empty or --db SNAPSHOT.")
+    project = f"{main['name'].replace('.', '-')[:30].strip('-')}-wt-{slug}".lower()
+    if repo.load(slug):
+        raise Stop(f"A copy named {slug} exists already. See: ddev-worktree list")
+    listed = ddev_projects(repo.main)
+    if project in listed:
+        raise Stop(f"DDEV already has a project named {project}, not made by this repository's list.")
+    home = Path(os.environ.get("DDEV_WORKTREE_HOME", "~/ddev-worktrees")).expanduser().resolve()
+    worktree = home / main["name"] / slug
+    if worktree.exists():
+        raise Stop(f"{worktree} exists already.")
+    if any(worktree.is_relative_to(Path(p["approot"]).resolve()) for p in listed.values()):
+        raise Stop(f"{worktree} is inside another DDEV project. Set DDEV_WORKTREE_HOME to another folder.")
+    for file, name in shared_volumes(repo.root):
+        raise Stop(f".ddev/{file} gives a volume the fixed name {name}, so the copy would share the original's "
+                   "data. Use ${DDEV_SITENAME} in that name first.")
+
+    branch = args.branch or f"hotfix/{slug}"
+    exists = not run(["git", "-C", repo.main, "show-ref", "-q", "--verify", f"refs/heads/{branch}"],
+                     check=False).returncode
+    if exists and args.base:
+        raise Stop(f"Branch {branch} exists already, so --base has no effect. Leave it out, or choose another --branch.")
+    ref, commit = (branch, git(repo.main, "rev-parse", branch).strip()) if exists \
+        else base_commit(repo, args.base, not args.no_fetch)
+    swap = Swap(main, project, repo.root, worktree / repo.rel)
+    options = read_options(repo, commit)
+    setup = [fill(command, swap, slug) for command in options.setup]
+
+    say(f"Copy:      {project}")
+    say(f"Folder:    {worktree}")
+    say(f"Branch:    {branch}" + (" (exists already)" if exists else f", from {ref}"))
+    say(f"Starts at: {git(repo.main, 'log', '-1', '--format=%h %cs %s', commit).strip()}")
+    say(f"Database:  {engine + ' ' + main['database_version'] + ', ' + args.db if has_db else 'none'}")
+    for command in setup:
+        say(f"Runs:      {command}  (in the copy's web container, from {OPTIONS})")
+    if args.dry_run:
+        for old, new_name in swap.hosts.items():
+            say(f"Address:   {old} -> {new_name}")
+        for item in local_files(repo.main):
+            say(f"Brings:    {item}")
+        say("Nothing was made (--dry-run).")
+        return
+
+    receipt = {"version": 1, "slug": slug, "project": project, "worktree": str(worktree), "rel": str(repo.rel),
+               "main_project": main["name"], "main_root": str(repo.root), "branch": branch,
+               "made_branch": not exists, "commit": commit, "docroot": main.get("docroot") or "",
+               "database": engine, "state": "creating", "created": time.strftime("%Y-%m-%d %H:%M"),
+               "local": {}, "hidden": {}, "brought": {}}
+    root = worktree / repo.rel
+    repo.save(receipt)
+    try:
+        worktree.parent.mkdir(parents=True, exist_ok=True)
+        how = [str(worktree), branch] if exists else ["--no-track", "-b", branch, str(worktree), commit]
+        git(repo.main, "-c", "worktree.useRelativePaths=false", "worktree", "add", *how)
+        if (worktree / ".gitmodules").is_file():
+            git(worktree, "submodule", "update", "--init", "--recursive")
+        changed, notes = adapt(repo, worktree, receipt, swap, options, main["type"])
+        for name in write_ddev_overrides(repo, root, worktree, swap):
+            changed[f"web_environment {name}"] = 1
+        for file, port in fixed_ports(root):
+            notes.append(f".ddev/{file} asks for the fixed port {port}. Only one project can hold it at a time.")
+        repo.save(receipt)
+        with seed(repo, main, args.db if has_db else "empty", slug) as snapshot:
+            say("Starting DDEV for the copy...")
+            run(["ddev", "--skip-hooks", "start", "-y",
+                 *([f"--seed-snapshot={snapshot}"] if snapshot else [])], cwd=root)
+        copy = ddev_json(root, "describe")
+        if copy["name"] != project or Path(copy["approot"]).resolve() != root.resolve():
+            raise Stop(f"DDEV started {copy['name']} instead of {project}.")
+        count = None
+        if has_db and args.db != "empty":
+            count = tables(root, engine)
+            if args.db == "copy":
+                for name, number in tables(repo.root, engine).items():
+                    if number and not count.get(name):
+                        raise Stop(f"The copied database {name} is empty, though the original has {number} tables.")
+    except BaseException as error:
+        if args.keep_failed:
+            receipt["state"] = "failed"
+            repo.save(receipt)
+            raise
+        say("That did not work. Taking away what was made...")
+        erase(repo, receipt, ddev_projects(repo.main), force=True)
+        if isinstance(error, KeyboardInterrupt):
+            raise Stop("Stopped. Nothing is left behind.")
+        raise
+    failed = None
+    try:
+        install_dependencies(repo, root)
+        for command in setup:
+            say(f"Running: {command}")
+            run(["ddev", "exec", command], cwd=root)
+    except Stop as error:
+        failed = error
+    receipt["state"] = "setup failed" if failed else "ready"
+    repo.save(receipt)
+
+    say()
+    say(f"{'Ready' if not failed else 'Running, but the setup did not finish'}: {copy['primary_url']}")
+    if count is not None:
+        say("Database:  " + ", ".join(f"{n} ({c} tables)" for n, c in sorted(count.items())))
+    for item, number in changed.items():
+        say(f"Adapted:   {item} ({number})" + (", hidden from git" if item in receipt["hidden"] else ""))
+    for note in notes:
+        say(f"Note:      {note}")
+    say(f"Next:      open a new session in {root}")
+    say(f"When done: ddev-worktree remove {slug}")
+    if failed:
+        raise Stop(f"\n{failed}\n\nThe copy is running. Fix this inside it, or remove it.")
+
+
+# --- remove -----------------------------------------------------------------------
+
+def docker_names(kind, project):
+    """Exactly this DDEV project's own things in Docker, never by a loose prefix."""
+    label = f"com.docker.compose.project=ddev-{project}"
+    if kind == "container":
+        return run(["docker", "ps", "-aq", "--filter", f"label={label}"]).stdout.split()
+    if kind == "network":
+        return run(["docker", "network", "ls", "-q", "--filter", f"label={label}"]).stdout.split()
+    if kind == "image":
+        return run(["docker", "images", "--filter", f"label={label}", "--format",
+                    "{{.Repository}}:{{.Tag}}"]).stdout.split()
+    named = {f"{project}-mariadb", f"{project}-postgres", f"{project}_project_mutagen",
+             f"ddev-{project}-web-cache", f"ddev-{project}-db-cache", f"ddev-{project}-snapshots"}
+    labelled = set(run(["docker", "volume", "ls", "-q", "--filter", f"label={label}"]).stdout.split())
+    return sorted(labelled | (named & set(run(["docker", "volume", "ls", "-q"]).stdout.split())))
+
+
+def guard(repo, receipt, listed):
+    """Refuse unless the DDEV project is certainly the copy and not something else."""
+    project = receipt["project"]
+    originals = {name for name, item in listed.items() if Path(item["approot"]).resolve() == repo.root}
+    if project in originals | {receipt["main_project"]} or "-wt-" not in project:
+        raise Stop(f"{project} is not a copy. Refusing to delete it.")
+    if Path(receipt["worktree"]).resolve() == repo.main:
+        raise Stop("That is the original checkout. Refusing to delete it.")
+    expected = (Path(receipt["worktree"]) / receipt["rel"]).resolve()
+    if project in listed and Path(listed[project]["approot"]).resolve() != expected:
+        raise Stop(f"DDEV knows {project} at {listed[project]['approot']}, not at {expected}. Refusing to delete it.")
+    return project in listed
+
+
+def make_deletable(folder):
+    for current, names, _ in os.walk(folder):  # Drupal makes sites/default read-only
+        for path in [current, *(os.path.join(current, n) for n in names)]:
+            if not os.path.islink(path):
+                mode = os.stat(path).st_mode
+                if mode & 0o700 != 0o700:
+                    os.chmod(path, mode | 0o700)
+
+
+def deleted_by_hand(receipt):
+    """True when the copy's folder is gone, or holds only files DDEV writes on its own.
+
+    With Mutagen (the macOS default), `ddev delete` writes .ddev/addon-metadata back into
+    a folder that was deleted by hand. Anything else, and any database snapshot, is a
+    person's work and makes this False, so it is never deleted.
+    """
+    worktree = Path(receipt["worktree"])
+    if (worktree / ".git").exists() or worktree.is_symlink():
+        return False
+    if not worktree.exists():
+        return True
+    if not worktree.is_dir():
+        return False
+    ddev = Path(receipt["rel"]) / ".ddev"
+    for current, dirs, files in os.walk(worktree):
+        linked = [d for d in dirs if os.path.islink(os.path.join(current, d))]
+        for name in [*files, *linked]:
+            relative = Path(current, name).relative_to(worktree)
+            if relative.parts[:len(ddev.parts)] != ddev.parts or "db_snapshots" in relative.parts[len(ddev.parts):]:
+                return False
+    return True
+
+
+def replaced(receipt):
+    """True when the copy's checkout is gone and something of a person's is in its place."""
+    return not (Path(receipt["worktree"]) / ".git").exists() and not deleted_by_hand(receipt)
+
+
+def erase(repo, receipt, listed, force=False):
+    """DDEV and its database first, the worktree second, the receipt last.
+
+    If a step fails, the receipt is still there and the command can be run again.
+    """
+    project, worktree = receipt["project"], Path(receipt["worktree"])
+    os.chdir(repo.main)
+    by_hand = deleted_by_hand(receipt)
+    if guard(repo, receipt, listed):
+        run(["ddev", "delete", "--omit-snapshot", "--yes", project], cwd=repo.main)
+    # When the folder is already gone, DDEV leaves some of these behind, or no longer
+    # knows the project at all. After a normal delete all four lists are empty.
+    for container in docker_names("container", project):
+        run(["docker", "rm", "-f", container])
+    for volume in docker_names("volume", project):
+        run(["docker", "volume", "rm", volume])
+    for network in docker_names("network", project):
+        run(["docker", "network", "rm", network])
+    for image in docker_names("image", project):
+        run(["docker", "rmi", image], check=False)  # only a cache, refused while in use
+    if by_hand and worktree.exists():
+        if not deleted_by_hand(receipt):
+            raise Stop(f"New files appeared in {worktree}. Move them out first, then run the command again.")
+        shutil.rmtree(worktree)  # only what DDEV wrote back, see deleted_by_hand()
+    if repo.registered(worktree):
+        # Git counts a .ddev folder that we brought as a person's files, so it needs --force.
+        # That also switches off git's own last look, so take that look here.
+        if receipt.get("brought") and worktree.exists() and not force:
+            if work_in(repo, receipt)[0]:
+                raise Stop(f"New changes appeared in {worktree}. Look at them, then run the command again.")
+            force = True
+        if worktree.exists():
+            make_deletable(worktree)
+        submodules = (worktree / ".gitmodules").is_file()
+        git(repo.main, "worktree", "remove", *(["--force"] if force or submodules or not worktree.exists() else []),
+            str(worktree))
+    with contextlib.suppress(OSError):
+        worktree.parent.rmdir()  # only when empty
+    if receipt["made_branch"] and unused_branch(repo, receipt):
+        git(repo.main, "branch", "-D", receipt["branch"])
+    repo.forget(receipt)
+
+
+def unused_branch(repo, receipt):
+    tip = git(repo.main, "rev-parse", "-q", "--verify", f"refs/heads/{receipt['branch']}", check=False).strip()
+    return tip == receipt["commit"]
+
+
+def work_in(repo, receipt):
+    """(uncommitted work, edited local files). Raises when a commit would be lost."""
+    worktree = Path(receipt["worktree"])
+    if deleted_by_hand(receipt) or replaced(receipt):
+        return [], []
+    branch, *lines = git(worktree, "status", "--porcelain", "--branch", "--untracked-files=all").splitlines()
+    brought = receipt.get("brought", {})
+
+    def ours(line):
+        item = line[3:].strip('"')
+        return line.startswith("?? ") and item in brought and not edited(worktree / item, brought[item])
+
+    lines = [line for line in lines if not ours(line)]
+    for item, before in receipt["hidden"].items():
+        if edited(worktree / item, before):
+            lines.append(f" M {item} (hidden from git by ddev-worktree, edited since)")
+    # On a branch, every commit is on that branch.
+    if branch == "## HEAD (no branch)" and not git(
+            worktree, "for-each-ref", "--count=1", "--contains=HEAD", "refs/heads", "refs/remotes").strip():
+        lines.append(" ! commits that are on no branch")
+    return lines, [i for i, before in receipt["local"].items() if edited(worktree / i, before)]
+
+
+def find(repo, name):
+    receipt = repo.load(name)
+    if not receipt:
+        with contextlib.suppress(Stop):  # "." has no letters to make a name from
+            receipt = repo.load(slugify(name))
+    if not receipt:
+        path = Path(name).expanduser()
+        receipt = next((r for r in repo.all() if path.exists() and Path(r["worktree"]).resolve() == path.resolve()), None)
+    if not receipt:
+        raise Stop(f"No copy named {name}. See: ddev-worktree list")
+    return receipt
+
+
+def remove(repo, args):
+    with repo.lock():
+        receipt = find(repo, args.name)
+        worktree = Path(receipt["worktree"])
+        if replaced(receipt):
+            raise Stop(f"{worktree} is no longer the copy's checkout: it holds files but no .git. "
+                       "Move the files out, then run: ddev-worktree leftovers --remove --yes")
+        listed = ddev_projects(repo.main)
+        registered = guard(repo, receipt, listed)
+        lines, changed = work_in(repo, receipt)
+        entry = repo.registered(worktree)
+        if entry and "locked" in entry:
+            raise Stop(f"Git says this worktree is locked ({entry['locked'] or 'no reason given'}). Is a session "
+                       f"still working in it? If not: git worktree unlock {worktree}")
+        say(f"DDEV project: {receipt['project']}" + ("" if registered else " (DDEV no longer lists it)"))
+        for volume in docker_names("volume", receipt["project"]):
+            say(f"  volume {volume}" + ("  <- its database" if re.search(r"-(postgres|mariadb)$", volume) else ""))
+        say(f"Folder:       {worktree}" + (" (already gone)" if deleted_by_hand(receipt) else ""))
+        if receipt["made_branch"] and unused_branch(repo, receipt):
+            say(f"Branch:       {receipt['branch']} is deleted too, it has no commits of its own")
+        else:
+            say(f"Branch:       {receipt['branch']} stays, with its commits")
+        for item in changed:
+            say(f"Local file edited in the copy: {item}")
+        if lines:
+            say("Not committed:")
+            for line in lines:
+                say(f"  {line}")
+        if lines and not args.discard_changes:
+            raise Stop("There is uncommitted work. Commit it first, or add --discard-changes to lose it.")
+        if not args.yes:
+            say("\nNothing was deleted. To delete all of this, add --yes.")
+            return
+        erase(repo, receipt, listed, force=args.discard_changes)
+        say("\nDeleted. The original project was not touched.")
+
+
+# --- list and leftovers --------------------------------------------------------------
+
+def show(repo, args):
+    listed, rows = ddev_projects(repo.main), []
+    checkouts = {Path(entry["worktree"]).resolve() for entry in repo.worktrees(repo.main)[1:]}
+    for receipt in repo.all():
+        project = listed.get(receipt["project"], {})
+        worktree = Path(receipt["worktree"])
+        folder_state = "replaced" if replaced(receipt) else "missing" if deleted_by_hand(receipt) else "present"
+        lines = work_in(repo, receipt)[0] if folder_state == "present" and worktree.resolve() in checkouts else []
+        rows.append({"name": receipt["slug"], "state": receipt["state"], "ddev": project.get("status", "not listed"),
+                     "url": project.get("primary_url", ""), "branch": receipt["branch"], "uncommitted": len(lines),
+                     "folder": "missing" if folder_state == "missing" else str(worktree),
+                     "folder_state": folder_state, "created": receipt["created"]})
+    if args.json:
+        say(json.dumps(rows, indent=2))
+    elif not rows:
+        say("No copies of this project.")
+    for row in [] if args.json else rows:
+        say(f"{row['name']}  [{row['state']}, DDEV {row['ddev']}]  {row['url']}")
+        folder = f"replaced: {row['folder']}" if row["folder_state"] == "replaced" else row["folder"]
+        say(f"    {row['branch']}, {row['uncommitted']} uncommitted, made {row['created']}\n    {folder}")
+
+
+def leftovers(repo, args):
+    with repo.lock():
+        gone = [r for r in repo.all()
+                if deleted_by_hand(r) or replaced(r) or not repo.registered(r["worktree"])]
+        gone = [r for r in gone if deleted_by_hand(r)] + [r for r in gone if not deleted_by_hand(r)]
+        for receipt in gone:
+            if replaced(receipt):
+                state = f"was deleted and now holds other files: {receipt['worktree']}"
+            else:
+                state = "is gone" if deleted_by_hand(receipt) else "is there, but git does not know it"
+            say(f"{receipt['slug']}: its folder {state}")
+            containers, volumes = (docker_names(k, receipt["project"]) for k in ("container", "volume"))
+            say(f"  DDEV project {receipt['project']}: {len(containers)} container(s), volumes: "
+                + (", ".join(volumes) or "none"))
+        snapshots = sorted((repo.root / ".ddev/db_snapshots").glob(SNAPSHOT_PREFIX + "*"))
+        for path in snapshots:
+            say(f"Temporary snapshot: {path}")
+
+        known = {r["project"] for r in repo.all()}
+        listed = ddev_projects(repo.main)
+        main = next((n for n, p in listed.items() if Path(p["approot"]).resolve() == repo.root), None)
+        if main:
+            prefix = f"{main.replace('.', '-')[:30].strip('-')}-wt-".lower()
+            strays = {n for n in listed if n.startswith(prefix)}
+            for volume in run(["docker", "volume", "ls", "-q"]).stdout.split():
+                match = re.fullmatch(rf"({re.escape(prefix)}.+)-(?:postgres|mariadb)", volume)
+                if match:
+                    strays.add(match.group(1))
+            for name in sorted(strays - known):
+                say(f"Not on our list, so never deleted here: {name}. If you do not need it: ddev delete {name}")
+        skipped = False
+        if not gone and not snapshots:
+            say("Nothing is left behind.")
+        elif not (args.remove and args.yes):
+            say("\nNothing was deleted. To delete the copies and snapshots above, add --remove --yes.")
+        else:
+            for receipt in gone:
+                if not deleted_by_hand(receipt):
+                    if replaced(receipt):
+                        say(f"Skipped {receipt['slug']}: move the files out of {receipt['worktree']} first, "
+                            "then run leftovers --remove --yes again.")
+                    else:
+                        say(f"Skipped {receipt['slug']}: look into {receipt['worktree']} and move your files out first.")
+                    skipped = True
+                    continue
+                try:
+                    erase(repo, receipt, listed, force=True)
+                    say(f"Deleted {receipt['slug']}.")
+                except Stop as error:
+                    say(f"Skipped {receipt['slug']}: {error}")
+                    skipped = True
+            for path in snapshots:
+                path.unlink()
+        return 1 if skipped else 0
+
+
+def main(argv=None):
+    try:
+        check_versions()
+    except Stop as error:
+        print(f"ddev-worktree: {error}", file=sys.stderr)
+        return 1
+    parser = argparse.ArgumentParser(prog="ddev-worktree", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", action="version", version=VERSION)
+    parser.add_argument("-C", dest="start", default=".", metavar="DIR", help="run as if started in DIR")
+    parser.add_argument("--ddev-dir", help="folder with .ddev, when the repository has several")
+    commands = parser.add_subparsers(dest="command", required=True)
+    make = commands.add_parser("new", help="make a copy")
+    make.add_argument("name")
+    make.add_argument("--base", help="commit or branch to start from (default: the remote's main branch)")
+    make.add_argument("--branch", help="branch to use or create (default: hotfix/NAME)")
+    make.add_argument("--db", default="copy", metavar="copy|empty|SNAPSHOT",
+                      help="copy the original's database now, start empty, or use a DDEV snapshot (name or file)")
+    make.add_argument("--no-fetch", action="store_true", help="do not ask the remote for new commits first")
+    make.add_argument("--dry-run", action="store_true", help="only show what would be made")
+    make.add_argument("--keep-failed", action="store_true", help="after a failure keep everything for inspection")
+    make.set_defaults(run=new)
+    lister = commands.add_parser("list", help="show the copies")
+    lister.add_argument("--json", action="store_true")
+    lister.set_defaults(run=show)
+    remover = commands.add_parser("remove", help="delete a copy (shows first, deletes with --yes)")
+    remover.add_argument("name", help="name or folder of the copy")
+    remover.add_argument("--yes", action="store_true")
+    remover.add_argument("--discard-changes", action="store_true", help="also lose uncommitted work")
+    remover.set_defaults(run=remove)
+    left = commands.add_parser("leftovers", help="find what is left of copies deleted by hand")
+    left.add_argument("--remove", action="store_true")
+    left.add_argument("--yes", action="store_true")
+    left.set_defaults(run=leftovers)
+    args = parser.parse_args(argv)
+    try:
+        try:
+            os.chdir(args.start)  # so that relative paths in other arguments start there too
+        except OSError as error:
+            raise Stop(f"Cannot go to {args.start}: {error.strerror}.")
+        return args.run(Repo(Path.cwd(), args.ddev_dir), args) or 0
+    except Stop as error:
+        print(f"ddev-worktree: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

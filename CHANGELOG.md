@@ -7,6 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.10.0] - 2026-12-23
+
+Isolated copies of a DDEV project, so an urgent fix can run beside work that is already going on.
+
+### Added
+
+- **`/ddev-worktree` skill** (`sdd-kit-devenv`). `/ddev-worktree <name>` makes a separate copy of a DDEV project (a git worktree with its own DDEV project, address and database) for urgent work while another session is busy; it also lists and removes copies and finds leftovers. It previews before it makes or deletes anything. Needs git 2.31+, DDEV 1.25.4+, Python 3.9+ and Docker.
+
 ## [4.9.0] - 2026-12-22
 
 A React Native add-on: SDD Kit can now plan, build and check Expo apps.

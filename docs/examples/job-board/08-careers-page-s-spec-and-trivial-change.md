@@ -56,7 +56,7 @@ the spec belongs in `web/`, since the change starts and ends there. Neither `/sd
 ```
 
 `write-spec` sizes the work before investigating
-([write-spec Step 1](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). Its investigation is
+([write-spec Step 1](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). Its investigation is
 what makes the size small. Everything the page needs is already shipped:
 
 ```text
@@ -253,7 +253,7 @@ Workflow({
   a two-task web change doesn't need the second rounds.
 
 The phases are the same as for an M spec
-([ship-feature reference](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md)). They
+([ship-feature reference](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md)). They
 are just shorter:
 
 ```text
@@ -438,7 +438,7 @@ request text. The reason is that the web repo has no component test environment:
 tests. Moving it to `lib/format-salary.ts` with a Vitest case would be the stricter alternative;
 chapter 10's QA plan lists the missing coverage.
 
-The `trivial` signal in [/sdd Step 2](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/plugins/sdd-kit/skills/sdd/SKILL.md) is "≤ ~3 files,
+The `trivial` signal in [/sdd Step 2](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/SKILL.md) is "≤ ~3 files,
 no design choice, no behavior contract at risk", the same threshold as `write-spec`'s
 **XS**: "≤ ~3 files, one obvious change … **No spec.** Recommend `/simple-task`". Had Alex
 routed it as a feature, `write-spec` would have sized it XS and sent it back to this route.

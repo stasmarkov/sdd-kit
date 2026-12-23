@@ -3,7 +3,7 @@
 
 React Native add-on for SDD Kit: react-native-dev agent, conventions skill, lint hook and the react-native stack manifest (Expo).
 
-- Version: 4.9.0
+- Version: 4.10.0
 - Keywords: react-native, expo, mobile
 
 ## Install
@@ -16,4 +16,4 @@ React Native add-on for SDD Kit: react-native-dev agent, conventions skill, lint
 ## Learn more
 
 - [Docs site](https://stasmarkov.github.io/sdd-kit/)
-- [Worked example: Hireboard](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/examples/job-board/README.md)
+- [Worked example: Hireboard](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/examples/job-board/README.md)

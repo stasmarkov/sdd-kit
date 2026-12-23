@@ -87,4 +87,4 @@ declares E2E tests (the Next.js add-on) Playwright is also a quality gate, and w
 `playwright.config.*` exists `ship-feature` turns the acceptance walk into an
 `e2e/<spec>.spec.ts` test traced to the acceptance criteria (`{ e2e: false }` skips it).
 
-Rare topics: [Playwright in plugin mode](INSTALLATION.md#playwright-in-plugin-mode), [third-party risk notes](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/third-party.md).
+Rare topics: [Playwright in plugin mode](INSTALLATION.md#playwright-in-plugin-mode), [third-party risk notes](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/third-party.md).

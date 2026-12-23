@@ -67,7 +67,7 @@ Run `/sdd-init` once to write `.claude/sdd-kit.json` (it asks three questions: r
 Claude only knows what the code shows and what you tell it. Three files carry that context. A file-copy `--project` install creates them and never overwrites files that already exist; a `--user` install and plugin mode create none of them, so fetch the templates once from the project root (skip any file you already have):
 
 ```bash
-base=https://raw.githubusercontent.com/stasmarkov/sdd-kit/v4.9.0/share
+base=https://raw.githubusercontent.com/stasmarkov/sdd-kit/v4.10.0/share
 curl -fsSL "$base/CLAUDE.template.md" -o CLAUDE.md
 curl -fsSL "$base/templates/AGENTS.template.md" -o AGENTS.md
 mkdir -p .claude/rules
@@ -75,7 +75,7 @@ curl -fsSL "$base/templates/rules/tests.md" -o .claude/rules/tests.md
 ```
 
 A stack add-on ships its own rules, which plugin mode does not load; copy the ones you want from
-`https://raw.githubusercontent.com/stasmarkov/sdd-kit/v4.9.0/plugins/sdd-kit-<add-on>/rules/<file>.md`
+`https://raw.githubusercontent.com/stasmarkov/sdd-kit/v4.10.0/plugins/sdd-kit-<add-on>/rules/<file>.md`
 into `.claude/rules/`. A file-copy `--project` install copies them for you. Put each fact in one file, replace every `<placeholder>` and delete sections you have nothing real for.
 
 | File | What it is for | Fill in first |

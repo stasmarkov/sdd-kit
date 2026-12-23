@@ -2,11 +2,11 @@
 
 What to type for each kind of work in SDD Kit, and what you get back.
 
-See the routes used on one project in the [Hireboard worked example](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/examples/job-board/README.md).
+See the routes used on one project in the [Hireboard worked example](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/examples/job-board/README.md).
 
-Start with `/sdd` unless you already know you want a specific skill. It classifies the request, confirms the route with you, collects every input up front, and launches one fixed pipeline. The route tree itself is in the [README](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/README.md); this page shows each route in practice.
+Start with `/sdd` unless you already know you want a specific skill. It classifies the request, confirms the route with you, collects every input up front, and launches one fixed pipeline. The route tree itself is in the [README](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/README.md); this page shows each route in practice.
 
-Skill names below are bare (`/sdd`, `/write-spec`); when a prefix is needed is in [Namespacing](INSTALLATION.md#namespacing). The full lists are in [skill index](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/skills.md) and [agent index](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/agents.md).
+Skill names below are bare (`/sdd`, `/write-spec`); when a prefix is needed is in [Namespacing](INSTALLATION.md#namespacing). The full lists are in [skill index](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/skills.md) and [agent index](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/agents.md).
 
 | Kind of work | Type | Runs |
 |---|---|---|
@@ -59,7 +59,7 @@ Skill names below are bare (`/sdd`, `/write-spec`); when a prefix is needed is i
 
 Watch the spec's status with `/spec-board` (or `npx github:stasmarkov/sdd-kit spec-board --serve` without Claude Code).
 
-Spec format, sizes (XS/S/M/L), and acceptance-criteria style: [specification-system.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/specification-system.md).
+Spec format, sizes (XS/S/M/L), and acceptance-criteria style: [specification-system.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/specification-system.md).
 
 ## 2. Bug
 
@@ -157,7 +157,7 @@ Verdict:
 
 **You get:** a scaffold with CI, one working slice, and handoff docs: `docs/getting-started.md`, `docs/context/architecture.md` and one ADR under `docs/adr/`, plus the manual test plan under `.ai/reports/`. On `SHIP-SLICE` the slice is marked `shipped` in `backlog.md` (otherwise `approved`), and the next slices are added to it. Verdict: `SHIP-SLICE`, `FIX-FIRST`, or `BLOCKED` (target was not empty). Build later slices with their `Run:` line (scenario 1). Feedback from a demo or sprint review goes back into the backlog with `/product-brief --intake "<notes>"`.
 
-Supported stacks come from the registry in [src/workflows/lib/stacks.js](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/plugins/sdd-kit/workflows/lib/stacks.js).
+Supported stacks come from the registry in [src/workflows/lib/stacks.js](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/workflows/lib/stacks.js).
 
 ## 6. Small change
 
@@ -340,17 +340,17 @@ Workflow({
 
 Or run once per frontend with `{ repos: { backend: "be", frontend: "fe" }, url }`.
 
-Layout, the parent-folder `CLAUDE.md`, contract rules, and merge order: [multi-repo.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/multi-repo.md).
+Layout, the parent-folder `CLAUDE.md`, contract rules, and merge order: [multi-repo.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/multi-repo.md).
 
 ## 12. Overnight headless codebase review
 
 **When:** you want a full adversarially validated review of an existing codebase without sitting in a session.
 
-The pipeline runs `claude -p` from a plain terminal (not from inside Claude Code). Setup, configuration, and phases: [scripts/review/README.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/plugins/sdd-kit/scripts/review/README.md).
+The pipeline runs `claude -p` from a plain terminal (not from inside Claude Code). Setup, configuration, and phases: [scripts/review/README.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/scripts/review/README.md).
 
 ## 13. Add-ons: ops and design
 
-These skills ship in optional add-on plugins, not in the core `sdd-kit` (as do stack skills, which `--stack` selects). Install the add-on first: `./install.sh --project --with=ops,design`, or enable `sdd-kit-ops` / `sdd-kit-design` in plugin mode ([plugin-mode.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/plugin-mode.md)).
+These skills ship in optional add-on plugins, not in the core `sdd-kit` (as do stack skills, which `--stack` selects). Install the add-on first: `./install.sh --project --with=ops,design`, or enable `sdd-kit-ops` / `sdd-kit-design` in plugin mode ([plugin-mode.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/plugin-mode.md)).
 
 **Ops (`sdd-kit-ops`):**
 
@@ -443,7 +443,7 @@ It proposes keep, rename/move, merge, archive or delete for each doc with the ev
 | Review a branch like CI does | `/deep-review --depth=standard --branch=<branch> --base=main` |
 | Project health snapshot | `/progress --health` |
 | Board snapshot to attach to a ticket | `/spec-board --out spec-board.html` |
-| Pin models for a reproducible team run | `args: { models: { deep: "<full model id>" } }` (current IDs: [effort-guidelines.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/effort-guidelines.md)) |
+| Pin models for a reproducible team run | `args: { models: { deep: "<full model id>" } }` (current IDs: [effort-guidelines.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/effort-guidelines.md)) |
 
 ## Running workflows directly
 
@@ -451,7 +451,7 @@ There are three ways to start a background workflow:
 
 1. **`/sdd`** (preferred). It confirms the route, collects inputs, and never builds an unapproved spec.
 2. **Plain English containing the word "workflow"**, e.g. "run the fix-bug workflow for the refund 500". Claude only launches a background workflow when you explicitly opt in like this.
-3. **A direct call**, `Workflow({ name: "sdd-kit:<name>", args })`. A file-copy install registers the bare name, so when the call fails with "not found", retry with the bare `<name>` ([workflow name rule](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/plugins/sdd-kit/skills/sdd/SKILL.md#workflow-names)). Each workflow is also runnable as a skill: `/ship-feature`, `/fix-bug`, `/qa-and-docs`, `/tech-research`, `/greenfield-build`, `/create-spec`, `/security-audit` (on a host where `/security-audit` resolves to the vendored skill of that name, it answers in guidance mode; use `/sdd` or `Workflow()` for the full audit).
+3. **A direct call**, `Workflow({ name: "sdd-kit:<name>", args })`. A file-copy install registers the bare name, so when the call fails with "not found", retry with the bare `<name>` ([workflow name rule](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/SKILL.md#workflow-names)). Each workflow is also runnable as a skill: `/ship-feature`, `/fix-bug`, `/qa-and-docs`, `/tech-research`, `/greenfield-build`, `/create-spec`, `/security-audit` (on a host where `/security-audit` resolves to the vendored skill of that name, it answers in guidance mode; use `/sdd` or `Workflow()` for the full audit).
 
 Watch running workflows with `/workflows`.
 
@@ -464,7 +464,7 @@ workflow_submit({ id, jobId, claim, output })
 workflow_resume({ id, workspace })           // after a restart
 ```
 
-The tool contract, run state and resume rules are in [workflow-bridge.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/workflow-bridge.md).
+The tool contract, run state and resume rules are in [workflow-bridge.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/workflow-bridge.md).
 
 ```js
 // Build an approved spec. ship-feature refuses draft specs.
@@ -497,7 +497,7 @@ To build an existing spec, pass `{ spec: "<ref>" }` (folder name, ticket key, ti
 
 A phase that returns nothing never leaves a run at SHIP, FIXED or SHIP-SLICE: its check is recorded as unavailable in the `assurance` table and the verdict drops to FIX-FIRST or NOT-RESOLVED.
 
-Every workflow accepts `args.models` to pin a model per tier (`deep`, `standard`, `light`) for one run, and `maxAgents` (agent cap). ship-feature, fix-bug and greenfield-build also accept `maxFindings` (findings kept per review dimension, 1 to 50, default 8) and, in ship-feature, `profile` (`'quick'` or `'standard'`) to bound its cost. With `profile: 'quick'` and a spec of size XS or S, review covers correctness and security only, there is no second review and the default `maxAgents` is 30; an explicit `maxAgents` wins. Which tier each phase uses, and when to override it, is in [effort-guidelines.md](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/docs/reference/effort-guidelines.md).
+Every workflow accepts `args.models` to pin a model per tier (`deep`, `standard`, `light`) for one run, and `maxAgents` (agent cap). ship-feature, fix-bug and greenfield-build also accept `maxFindings` (findings kept per review dimension, 1 to 50, default 8) and, in ship-feature, `profile` (`'quick'` or `'standard'`) to bound its cost. With `profile: 'quick'` and a spec of size XS or S, review covers correctness and security only, there is no second review and the default `maxAgents` is 30; an explicit `maxAgents` wins. Which tier each phase uses, and when to override it, is in [effort-guidelines.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/effort-guidelines.md).
 
 ### When a run stops
 

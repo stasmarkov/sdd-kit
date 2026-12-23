@@ -275,9 +275,9 @@ Set `when` to the compose file your project has (`compose.yaml` or `docker-compo
 
 **Steps.**
 
-1. **Know what the hooks do.** In short: they block destructive commands and force pushes to protected branches (`main`, `master`, the remote default branch, `SDD_KIT_PROTECTED_BRANCHES`), require Conventional Commits subjects (set `SDD_KIT_COMMIT_STYLE` to `either` in the committed `.claude/settings.json` `env` to accept `PROJ-123: subject` too), scan written files for secrets, warn on prompt injection, and save session state across compaction. Stack add-ons add a test-first hook and a lint hook. The table, opt-out variables and per-host differences: [Hooks](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/share/hooks/README.md).
+1. **Know what the hooks do.** In short: they block destructive commands and force pushes to protected branches (`main`, `master`, the remote default branch, `SDD_KIT_PROTECTED_BRANCHES`), require Conventional Commits subjects (set `SDD_KIT_COMMIT_STYLE` to `either` in the committed `.claude/settings.json` `env` to accept `PROJ-123: subject` too), scan written files for secrets, warn on prompt injection, and save session state across compaction. Stack add-ons add a test-first hook and a lint hook. The table, opt-out variables and per-host differences: [Hooks](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/share/hooks/README.md).
 2. **Commit messages with ticket keys.** The commit hook checks `git commit -m` commands the session runs. It accepts a lowercase scope or a ticket key as the scope; the recommended form puts the key at the end: `fix(refund): guard top-ups (PROJ-123)` (or `fix(PROJ-123): guard top-ups`). Write the convention into `AGENTS.md`.
-3. **Wire the git hook** (file-copy installs with `--full`): point `.git/hooks/pre-commit` at `.claude/hooks/pre-commit.sh`, as shown in [Hooks, Operational scripts](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/share/hooks/README.md#operational-scripts). Plugin mode does not stage these scripts.
+3. **Wire the git hook** (file-copy installs with `--full`): point `.git/hooks/pre-commit` at `.claude/hooks/pre-commit.sh`, as shown in [Hooks, Operational scripts](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/share/hooks/README.md#operational-scripts). Plugin mode does not stage these scripts.
 4. **CI.** Make CI run the same commands as the stack's gates, so a green session means a green pipeline. The `ci-cd` skill writes GitHub Actions, GitLab CI or Bitbucket Pipelines, and `/fix-ci` reads the failing job from each: `gh` for GitHub, `glab` for GitLab, and read-only API calls for Bitbucket (`BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN` with read scopes). On any other CI, copy the failing command from the log into `/fix-ci local "<command>"`.
 
 **Done when.** `/framework-doctor` passes its hook checks; in your own terminal (not from a session), `echo '{"tool_input":{"command":"git push --force origin main"}}' | .claude/scripts/block-dangerous.sh; echo "exit=$?"` prints `exit=2` (file-copy mode); and CI runs the gate commands.
@@ -379,7 +379,7 @@ Useful, but not needed for the first ticket:
 **Steps: upgrade and roll back.**
 
 - *Plugin mode:* `/plugin marketplace update <marketplace>`, then `/plugin update`, then restart. Update `sdd-kit` and its stack add-ons (for example `sdd-kit-laravel`) together: until their versions match, Detect logs a stale-manifest line and uses the core's copy of the stack. With a team marketplace, upgrade by moving its pinned tag in a reviewed PR; roll back by moving it back.
-- *File-copy mode:* rerun the installer with `--dry-run` first. To pin or roll back, run a tagged release: `npx github:stasmarkov/sdd-kit#v4.9.0 install --project` (any tag; npx needs npm 11 or 12, and npm 12 also needs `--allow-git=root` after `npx`). Files the installer replaced are backed up under `.claude/.framework-backups/`. Removing the kit: [INSTALLATION, Uninstalling](reference/installation.md#uninstalling).
+- *File-copy mode:* rerun the installer with `--dry-run` first. To pin or roll back, run a tagged release: `npx github:stasmarkov/sdd-kit#v4.10.0 install --project` (any tag; npx needs npm 11 or 12, and npm 12 also needs `--allow-git=root` after `npx`). Files the installer replaced are backed up under `.claude/.framework-backups/`. Removing the kit: [INSTALLATION, Uninstalling](reference/installation.md#uninstalling).
 - Drupal rules after an upgrade (plugin and file-copy installs, because the installer copies add-on rules only when absent): `git clone --depth 1 --branch <tag> https://github.com/stasmarkov/sdd-kit <tmp>`, `diff -ru <tmp>/plugins/sdd-kit-drupal/rules .claude/rules`, then re-copy each changed rule and merge local edits by hand.
 - After any upgrade: `/framework-doctor`, re-approve changed project manifests with `/stack-trust`, and run one small ticket before telling the team.
 
@@ -458,7 +458,7 @@ Useful, but not needed for the first ticket:
 
 ## Known limits
 
-What each release fixed is in the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.9.0/CHANGELOG.md). These limits are still open, each with its workaround:
+What each release fixed is in the [CHANGELOG](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/CHANGELOG.md). These limits are still open, each with its workaround:
 
 - A Drupal site in a subdirectory of the repo is detected at install time, but the workflows still run from the repo root, where its gates skip → pass `repos: { backend: "<dir>" }` ([INSTALLATION.md](reference/installation.md)).
 - A custom DDEV `project_tld` is accepted for Drupal only, and only while the project runs; Laravel on DDEV still reports container paths (`/var/www/html/...`) in gate output, and compose-style exec wrappers cannot run gates in a subdirectory → for Laravel on DDEV, or a stopped project, pass the `http://127.0.0.1:<port>` URL that `ddev describe` lists.
