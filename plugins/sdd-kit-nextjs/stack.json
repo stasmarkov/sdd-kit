@@ -87,6 +87,15 @@
       "components/",
       "lib/"
     ],
+    "uiPaths": [
+      "\\.([jt]sx|mdx|html?)$",
+      "\\.(css|s[ac]ss|less|styl|pcss)$",
+      "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$",
+      "(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)",
+      "(^|/)(messages|locales?|i18n)/",
+      "(^|/)public/",
+      "(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$"
+    ],
     "explore": [
       {
         "what": "Routes and pages",
@@ -299,6 +308,17 @@
       "pages/",
       "composables/",
       "server/"
+    ],
+    "uiPaths": [
+      "\\.(vue|[jt]sx|mdx|html?)$",
+      "(^|/)content/.*\\.md$",
+      "\\.(css|s[ac]ss|less|styl|pcss)$",
+      "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$",
+      "(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)",
+      "(^|/)(messages|locales?|i18n)/",
+      "(^|/)public/",
+      "(^|/)(app|nuxt)\\.config\\.[jt]s$",
+      "(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$"
     ],
     "docImpact": {
       "endpoint": [

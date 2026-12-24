@@ -473,7 +473,7 @@ A spec is `done` when the `tasks.md` Done-when block holds: every task is checke
 
 ## 7. Before the PRs: what you skipped, and a quick review
 
-Compared with `ship-feature` ([chapter 05](05-feature-company-reviews-full-spec.md)), this run had no **Converge** (code-versus-spec gap audit), no **Visual** check, no **Review** panel with refutation votes, no **Acceptance** re-walk, no **Docs** update, and no **TestPlan** `manual-test.md`. You traded those for control and a resumable rhythm. So add a review yourself before opening the PRs. The kit's skill maps "after `/execute-task` completes" to the default adversarial `/deep-review`, and a profile is personal data under BR-21, so Alex does not settle for the critical-only `--depth=quick` here. The changes are still uncommitted, so he stages them and reviews each repo. `--staged` needs a git repo, so these sessions start inside the repos.
+Compared with `ship-feature` ([chapter 05](05-feature-company-reviews-full-spec.md)), this run had no **Converge** (code-versus-spec gap audit), no **Review** panel with a check of each finding, no **Acceptance** walk in the browser, no **Docs** update, and no **TestPlan** `manual-test.md`. You traded those for control and a resumable rhythm. So add a review yourself before opening the PRs. The kit's skill maps "after `/execute-task` completes" to the default adversarial `/deep-review`, and a profile is personal data under BR-21, so Alex does not settle for the critical-only `--depth=quick` here. The changes are still uncommitted, so he stages them and reviews each repo. `--staged` needs a git repo, so these sessions start inside the repos.
 
 ```bash
 cd ~/work/hireboard/api && git add -A && claude

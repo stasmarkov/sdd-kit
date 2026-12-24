@@ -7,8 +7,8 @@ So far every change has started from a spec. This one starts from a defect, and 
 Reference pages, so this chapter doesn't repeat them:
 
 - [USAGE-EXAMPLES.md, section 2 "Bug"](../../reference/usage-examples.md#2-bug): the general flow
-- [`/sdd` route reference: fix-bug](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/references/fix-bug.md): args, phases, outputs, done-when
-- [`src/workflows/fix-bug.js`](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/workflows/fix-bug.js): the workflow source
+- [`/sdd` route reference: fix-bug](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/sdd/references/fix-bug.md): args, phases, outputs, done-when
+- [`src/workflows/fix-bug.js`](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/workflows/fix-bug.js): the workflow source
 
 | | |
 |---|---|
@@ -150,7 +150,7 @@ The phase list comes from `meta.phases` in `src/workflows/fix-bug.js`:
 Detect → Reproduce → RootCause → RegressionTest → Fix → Gates → Review → Acceptance → Docs → Report
 ```
 
-Each phase runs on a pinned model tier. Reproduce, RootCause, Review and Acceptance use the deep tier; Detect, RegressionTest, Fix, Gates, the review's verifier votes, Docs and Report use the standard tier (see [docs/effort-guidelines.md](../../reference/effort-guidelines.md)). All output below is **simulated and abridged**.
+Each phase runs on a pinned model tier. Reproduce, RootCause, Review and Acceptance use the deep tier; Detect, RegressionTest, Fix, Gates, the review's finding checks, Docs and Report use the standard tier (see [docs/effort-guidelines.md](../../reference/effort-guidelines.md)). All output below is **simulated and abridged**.
 
 ### Detect
 
@@ -325,7 +325,7 @@ Gates run in every detected repo, not just the one that changed. The web gates p
 
 ### Review
 
-Two reviewers, correctness and security, read the fix diff. Every finding gets two verifier votes that try to refute it, and a confirmed critical or major finding gets one fix round before the verdict. The fix touches a contract, a repository and a service, none of the stack's risk areas, so the deep security pass is skipped. The security reviewer still ran, which is what `securityReview.ran` records.
+Two reviewers, correctness and security, read the fix diff. Every finding gets one check that tries to refute it, and a confirmed critical or major finding gets one fix round before the verdict. The fix touches a contract, a repository and a service, none of the stack's risk areas, so the deep security pass is skipped. The security reviewer still ran, which is what `securityReview.ran` records.
 
 ```text
 Review: 0 confirmed finding(s)

@@ -56,5 +56,14 @@
     "dd(",
     "print("
   ],
+  "uiPaths": [
+    "\\.([jt]sx|vue|svelte|astro|mdx|[a-z]?html?|erb|haml|slim|ejs|hbs|mustache|njk|liquid|jinja2?|j2|tmpl|cshtml|razor|jsp|xaml|storyboard)$",
+    "(^|/)(templates?|views?|layouts?|partials|themes?|components|pages|screens|widgets|public|assets)/",
+    "\\.(css|s[ac]ss|less|styl|pcss)$",
+    "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$",
+    "(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)",
+    "(^|/)(messages|locales?|i18n)/",
+    "(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$"
+  ],
   "acceptance": "run whatever entrypoint / tests the project provides"
 }

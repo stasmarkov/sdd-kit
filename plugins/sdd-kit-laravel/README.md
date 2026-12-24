@@ -3,7 +3,7 @@
 
 Laravel add-on: laravel-backend-dev agent, Laravel, Pest, Passport, DTO, service-repository, event-driven and migration skills, path-scoped rules, the contract-sync template and the Laravel stack manifest.
 
-- Version: 4.10.0
+- Version: 4.11.0
 - Keywords: laravel, php, pest
 
 ## Install
@@ -16,4 +16,4 @@ Laravel add-on: laravel-backend-dev agent, Laravel, Pest, Passport, DTO, service
 ## Learn more
 
 - [Docs site](https://stasmarkov.github.io/sdd-kit/)
-- [Worked example: Hireboard](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/examples/job-board/README.md)
+- [Worked example: Hireboard](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/docs/examples/job-board/README.md)

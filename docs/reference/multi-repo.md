@@ -76,7 +76,7 @@ project/
   ```
 
   Or do one run per frontend: `{ repos: { backend: "be", frontend: "fe" }, url: "http://localhost:3000" }`,
-  then the same for `admin`. A run takes zero or one backend. Each frontend gets its own dev URL and its own browser pass, reported by repo. The passes run one after another because they share one browser; Visual skips a frontend with no changed UI files, and Acceptance checks a frontend with no changed files on a lighter model. Two frontends that resolve to the same URL are refused with a message asking for distinct `url` values.
+  then the same for `admin`. A run takes zero or one backend. Each frontend gets its own dev URL and its own browser walk, reported by repo. The walks run one after another because they share one browser, and a frontend the run did not touch gets none. Two frontends that resolve to the same URL are refused with a message asking for distinct `url` values.
 
 ## Configuration traps
 

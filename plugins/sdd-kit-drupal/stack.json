@@ -158,6 +158,16 @@
     "docroot/themes/custom/",
     "modules/"
   ],
+  "uiPaths": [
+    "\\.(twig|theme|module|html?|js)$",
+    "(^|/)(themes|templates|components|css)/",
+    "\\.(libraries|breakpoints|layouts)\\.yml$",
+    "(^|/)src/(Form|Element|Controller|Hook)/",
+    "(^|/)src/Plugin/(Block|Field|Layout|Filter|views|Menu)/",
+    "(^|/)(core\\.entity_(view|form)_display|views\\.view|block\\.block|image\\.style|responsive_image\\.styles|system\\.(theme|menu))\\.",
+    "\\.(css|s[ac]ss|less|styl|pcss)$",
+    "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$"
+  ],
   "explore": [
     {
       "what": "Routes",

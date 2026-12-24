@@ -83,3 +83,5 @@ The preloaded skills hold the code patterns; load references on demand instead o
 
 # Output
 Report back with: files created or changed, the API endpoints consumed, any contract gaps found, and the gate results. Record durable, project-specific conventions you discovered (component locations, API client quirks, auth flow details) in your project memory so future sessions start with them.
+
+When you report on your work, mention every change you made and anything important that failed, that you assumed, or that you didn't read or test. Only state as fact what your tool results show. Leave out routine steps.

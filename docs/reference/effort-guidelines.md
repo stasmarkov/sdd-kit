@@ -139,7 +139,7 @@ Lead Orchestrator (1)
 4. **Use checkpointing** for tasks exceeding 100K tokens
 5. **Filter tool outputs** before returning to context
 
-The `token-budget` hook enforces one part of this: it blocks `find` from the filesystem root. See the [hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/share/hooks/README.md).
+The `token-budget` hook enforces one part of this: it blocks `find` from the filesystem root. See the [hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/share/hooks/README.md).
 
 ---
 
@@ -150,7 +150,7 @@ Workflow phases name a **tier**, never a model. The tiers live in one place — 
 | Tier | Model | Effort | Use for |
 |------|-------|--------|---------|
 | `deep` | `opus` | `high` | Investigation, specs, adversarial review, acceptance, architecture and technology decisions |
-| `standard` | `sonnet` | `medium` | Implementation, fixes, gate auto-fix, verification votes, test plans |
+| `standard` | `sonnet` | `medium` | Implementation, fixes, gate auto-fix, finding checks, test plans |
 | `light` | `haiku` | `low` | Inventory and other mechanical work |
 
 Each workflow maps its phases to tiers (`const MODELS = phaseModels({ detect: 'standard', review: 'deep', … })`) and every `agent()` call receives **both** `model` and `effort`. Without that, an `agentType` agent inherits its own frontmatter model, and effort falls back to the session default — both change silently between releases.
@@ -172,10 +172,10 @@ To use a stronger model for `deep` jobs on Codex or Cursor, select it for the se
 ### Pinning: aliases vs. full IDs
 
 - **Aliases** (`opus`, `sonnet`, `haiku`) re-point to the newest model of a tier on every release, and default effort can change with them. Fine for personal use — you pick up improvements with no edits.
-- **Full IDs** (`claude-opus-5-5`, `claude-sonnet-5-5`, …) make runs reproducible across a team. Pin them in the plugin version you distribute by editing `MODEL_TIERS`, or per run without editing anything:
+- **Full IDs** (`claude-opus-5-6`, `claude-sonnet-5-6`, …) make runs reproducible across a team. Pin them in the plugin version you distribute by editing `MODEL_TIERS`, or per run without editing anything:
 
   ```js
-  Workflow({ name: 'sdd-kit:ship-feature', args: { spec: 'spec-PROJ-123-checkout', models: { deep: 'claude-opus-5-5', standard: { model: 'claude-sonnet-5-5', effort: 'high' } } } })
+  Workflow({ name: 'sdd-kit:ship-feature', args: { spec: 'spec-PROJ-123-checkout', models: { deep: 'claude-opus-5-6', standard: { model: 'claude-sonnet-5-6', effort: 'high' } } } })
   ```
 
 - Re-run your eval set before moving a team to a new pinned ID.
@@ -217,15 +217,16 @@ Every ship-feature, fix-bug and greenfield-build report ends with a Cost table: 
 
 | Phase | Bound |
 |-------|-------|
-| Review | One reviewer per dimension (correctness, security, performance, design, tests, plus business-rules with a rule set), so the tests dimension adds one agent per run; two verifier votes per finding (`standard` tier), a third only when they split; a minor design finding gets one |
-| Baseline gate pass | One extra gate run per repo before any code is written (ship-feature, fix-bug), by one `gatesFix`-tier agent per repo (`baseline:<role>`), plus one read-only base step per tracked repo. A low budget skips it (ship-feature under 200k tokens, fix-bug under 150k), and every failure then counts as new. Bookkeeping agents on the `prepare` tier also run in ship-feature: `changed-files` (one per tracked repo, twice), `guard-changed-files` (one, after the guard tests of a bug or improvement spec), `review-snapshot` and `late-hashes` (one hash step per repo each), and `test-integrity` (one per repo); each hashes all its files in one git call |
-| Security and second review | The `security-auditor` reviewer; a deep pass (`security-hunter`, `deep` tier) only when the diff touches a risk area; one second review of files changed after Review, correctness and security (plus tests when a late file is a test file), with the usual two verifier votes; fix-bug and greenfield-build add one Review phase with the same votes |
-| Agent cap (`maxAgents`) | A run stops starting agents at the cap, records the skipped checks as unavailable (never as pass) and reports a relaunch with a raised cap. The cap counts agents only, whatever `budget.total` is. qa-and-docs and security-audit have no cap unless `maxAgents` sets one |
+| Review | One reviewer per dimension (correctness, security, performance, design, tests, plus business-rules with a rule set), so the tests dimension adds one agent per run; one check per finding (`standard` tier). A critical or major finding without its trigger, wrong result and missing guard counts as minor |
+| Baseline gate pass | One extra gate run per repo before any code is written (ship-feature, fix-bug): in ship-feature through the gate script, otherwise by one `gatesFix`-tier agent per repo (`baseline:<role>`), plus one read-only base step per tracked repo. A low budget skips it (ship-feature under 200k tokens, fix-bug under 150k), and every failure then counts as new. Bookkeeping agents on the `prepare` tier also run in ship-feature: `changed-files` (one per tracked repo, twice), `guard-changed-files` (one, after the guard tests of a bug or improvement spec), `review-snapshot` and `late-hashes` (one hash step per repo each), and `test-integrity` (one per repo); each hashes all its files in one git call |
+| Pictures before the build | In ship-feature, one `prepare`-tier agent (`before-pictures`), only when a task changes the look and names no design. The comparison itself is part of the Acceptance walk |
+| Security and second review | The `security-auditor` reviewer; a deep pass (`security-hunter`, `deep` tier) only when the diff touches a risk area; one second review of files changed after Review, correctness and security (plus tests when a late file is a test file), with the usual check per finding; fix-bug and greenfield-build add one Review phase with the same check |
+| Agent cap (`maxAgents`) | A run stops starting agents at the cap (ship-feature keeps a quarter of it, at most 20, for the final checks), records the skipped checks as unavailable (never as pass) and reports a relaunch with a raised cap. The cap counts agents only, whatever `budget.total` is. qa-and-docs and security-audit have no cap unless `maxAgents` sets one |
 | Quick profile by size | With `profile: 'quick'` and a spec of size XS or S, review runs the correctness and security dimensions only (plus business-rules when a rule set is loaded), there is no second review, and the default cap is 30 agents. An explicit `maxAgents` wins. Size M and L under quick keep the caps below |
 | Findings cap (`maxFindings`) | Findings kept per review dimension (default 8, or 4 with profile `quick`; 1 to 50). Every critical and major finding is kept; the rest are sorted by severity, file and line and the overflow is listed as unverified ("review cap"), never as a pass |
-| Fix | At most 2 rounds, each a stack-agent fix, the gates on the changed files and a re-vote on the fixed findings |
+| Fix | At most 2 rounds, each a stack-agent fix, the gates on the changed files and one re-check of each critical or major finding |
 | Converge | At most 2 audits; round-2 gaps are built once without a third audit |
-| Gates | At most 3 auto-fix attempts per repo, scoped to the files the run changed |
+| Gates | In ship-feature on Claude Code, one `prepare`-tier agent per gate run starts `run-gates.mjs` for every touched repo; a gate agent starts only for a repo with a gate that did not pass, or whose stack has a build-gate guard. At most 3 auto-fix attempts per repo, scoped to the files the run changed |
 
 Default agent caps per workflow (`args.maxAgents` overrides one run):
 
@@ -314,6 +315,6 @@ Durable lessons belong in Claude Code auto memory or agent memory (`memory: proj
 - Framework design rules (`docs/framework-design-rules.md`) - Core principles
 - [Agent index](agents.md) - Available agents
 - [Skill index](skills.md) - Available skills
-- [Hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/share/hooks/README.md) - `token-budget`, `pre-compact-save`, and the rest
+- [Hooks reference](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/share/hooks/README.md) - `token-budget`, `pre-compact-save`, and the rest
 
 Source: Anthropic Engineering, "How we built our multi-agent research system".

@@ -182,3 +182,5 @@ swift build && swift test
 - **Tests**: `{Name}Tests` (Swift Testing suites) 
 
 Your iOS implementations should follow these established patterns to ensure consistency, testability, and clean simulator builds across the app.
+
+When you report on your work, mention every change you made and anything important that failed, that you assumed, or that you didn't read or test. Only state as fact what your tool results show. Leave out routine steps.

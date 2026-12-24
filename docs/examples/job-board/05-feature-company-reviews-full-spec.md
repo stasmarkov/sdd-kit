@@ -40,7 +40,7 @@ claude
 ```
 
 There is no tracker connected, so `/sdd` cannot fetch HIRE-4 and asks for the text
-([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/SKILL.md), Step 1):
+([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/sdd/SKILL.md), Step 1):
 
 ```text
 > /sdd HIRE-4
@@ -75,7 +75,7 @@ Chapter 04 covers this friction. In Step 4 below the folder-creation loop runs i
 ## Step 1 — Size first
 
 `write-spec` classifies type and size before it reads any code
-([write-spec Step 1](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). The size decides how much
+([write-spec Step 1](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). The size decides how much
 markdown the spec gets:
 
 ```text
@@ -96,7 +96,7 @@ markdown the spec gets:
 > **Kit friction F6: two repos do not make it L.** The L row of the sizing table lists
 > "multi-repo". Read literally, every api + web feature in this workspace would be L. The
 > write-spec template's own M example lists two stacks, `stacks: [<stack-key>, <stack-key>]`
-> ([spec-lite.template.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/write-spec/references/spec-lite.template.md)), and
+> ([spec-lite.template.md](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/write-spec/references/spec-lite.template.md)), and
 > write-spec states the size with a reason the user can override. Alex keeps M. The other L signal is "new business rules", and it
 > doesn't apply either. BR-40 to BR-43 (one review per company, pending until moderated, only
 > approved reviews public, the average rule) were written and validated with Maya Chen in
@@ -169,7 +169,7 @@ Both answers end up in AC-1 and AC-4.
 ## Step 4 — Create the folder atomically
 
 The spec id is `spec-<TICKET>-<slug>`, and the folder is created with `mkdir` **without** `-p`
-in a loop ([write-spec Step 4](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). Here it runs
+in a loop ([write-spec Step 4](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). Here it runs
 inside `api/`:
 
 ```bash
@@ -473,7 +473,7 @@ form of the same checks (`npx vitest run`, `npx next build`) plus one security g
 The author of a spec is the worst person to judge whether it is clear. `write-spec` spawns a
 **new** general-purpose agent and gives it nothing but the folder path. It gets no conversation
 summary and no ticket text
-([write-spec Step 6](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/write-spec/SKILL.md)):
+([write-spec Step 6](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/write-spec/SKILL.md)):
 
 ```text
 Agent (general-purpose, fresh context):
@@ -583,7 +583,7 @@ see the rule text, so restate the essentials in the criterion, as AC-6 and AC-7 
 ## Step 7 — Hand off, then approve in /sdd
 
 `write-spec` ends with its hand-off block
-([write-spec Step 7](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/write-spec/SKILL.md)):
+([write-spec Step 7](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/write-spec/SKILL.md)):
 
 ```text
 Spec:   api/.ai/specs/spec-HIRE-4-company-reviews/   (size M, status draft)
@@ -598,7 +598,7 @@ Next:   /sdd spec-HIRE-4-company-reviews   (approve → ship-feature)
 phase updates it in place from the shipped code.
 
 Control returns to `/sdd` at Step 4b
-([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/SKILL.md)). It first checks Open questions: all
+([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/sdd/SKILL.md)). It first checks Open questions: all
 six are checked, so approval can be asked for. It summarizes in plain language and asks:
 
 ```text
@@ -657,7 +657,7 @@ Workflow({
 `ship-feature` (chapter 01, F5). `spec` is the repo-relative folder path because the session runs
 from the root. The resolver
 looks in `./.ai/specs` and accepts "a full folder name or path" (friction F2, explained in
-chapter 04). Before saying yes, Alex starts both dev servers. The Visual phase needs a reachable
+chapter 04). Before saying yes, Alex starts both dev servers. The Acceptance phase needs a reachable
 URL, and the seeded data makes the review pages meaningful:
 
 ```bash
@@ -679,7 +679,7 @@ Done when: SHIP — gates green, converge finds no gaps, no critical or major re
 ## Step 8 — ship-feature builds it
 
 The phases are described in the
-[ship-feature reference](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md). In spec
+[ship-feature reference](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md). In spec
 mode, Investigate and Spec-writing are skipped: the spec *is* the investigation. This is the run
 as `/workflows` shows it (simulated, abridged):
 
@@ -702,11 +702,11 @@ as `/workflows` shows it (simulated, abridged):
                web: npm run lint ✓  npx tsc --noEmit ✓  npx next build ✓  npx vitest run ✓  npm audit ✓
                contract-sync ✓
   Converge     round 1: AC-1..AC-11 and MNC-1..MNC-3 covered; every task's Verify met — no gaps
-  Visual       /companies/acme-robotics/reviews and /admin/reviews at 375/768/1440:
-               form labels, error states, contrast OK
   Review       5 dimensions + deep security pass → 3 candidate findings → 0 confirmed (see below)
   Fix          stopped (clean) after 0 round(s); fixed none; remaining none
   Acceptance   journey + 11 AC + 3 MNC → RESOLVED (see below)
+               /companies/acme-robotics/reviews and /admin/reviews on desktop and mobile:
+               form labels, error states, contrast OK
   Docs         api/docs/api/api-contracts.md (error codes table)
   TestPlan     api/.ai/specs/spec-HIRE-4-company-reviews/manual-test.md (10 steps)
   Close        Traceability manual cells filled; status → done
@@ -748,11 +748,9 @@ comes from.
 
 Five reviewers (correctness, security, performance, design, tests) read the diff on the deep tier,
 and a deep security pass reads the controllers and routes it touches. HIRE-4's frontmatter lists no
-`brs`, so no business-rules reviewer joins. Every finding then goes to two verifiers on the standard
-tier, one per lens: correctness and
-reproducibility. Each tries to refute it. When they disagree, or one returns nothing, a third
-verifier weighs the severity and breaks the tie. A finding is confirmed only when two votes say
-it is real. One correctness finding shows why
+`brs`, so no business-rules reviewer joins. Every finding then goes to one verifier on the standard
+tier, which tries to refute it. A finding is confirmed only when the code behaves as claimed and the
+stated trigger causes it. One correctness finding shows why
 the panel exists:
 
 ```text
@@ -761,15 +759,15 @@ the panel exists:
                       app/Services/CompanyReviewService.php:70
                       approvedRatingTotals() is called with only a company id; if the repository
                       filters by company alone, pending ratings leak into the average (BR-43).
-  verify:correctness    real=false  CompanyReviewRepository::approvedRatingTotals() filters
-                                    status = approved (line 76) before count/sum.
-  verify:reproducibility real=false ListCompanyReviewsTest "reports the average of approved
+  verify              real=false    CompanyReviewRepository::approvedRatingTotals() filters
+                                    status = approved (line 76) before count/sum, and
+                                    ListCompanyReviewsTest "reports the average of approved
                                     ratings only" seeds a pending 1 and a rejected 1 next to
                                     4,4,4,5 and asserts 4.3; it passes.
-  → refuted (0/2, no tie-break needed) — dismissed
+  → refuted — dismissed
 ```
 
-The reviewer read the service and stopped one layer too early. The verifiers opened the
+The reviewer read the service and stopped one layer too early. The verifier opened the
 repository and the test that pins the behavior. Without the panel, Alex would have spent time on
 a non-issue. The other two candidates were refuted the same way: a missing index for the admin
 queue (the queue is small, and `(company_id, status)` serves the public reads) and "policy not
@@ -799,8 +797,8 @@ and adds one step per AC and one per MNC:
   resolved: true
 ```
 
-Visual and Acceptance both drive the browser (Playwright, with Claude in Chrome as the fallback).
-Visual checks how the pages look; Acceptance walks the journey above in the running app while it
+Acceptance drives the browser (Playwright, with Claude in Chrome as the fallback).
+It checks how the pages look and walks the journey above in the running app while it
 traces each hop through the code, which is the check that the page, the action and the API
 actually connect. The human version is
 [manual-test.md](artifacts/api/.ai/specs/spec-HIRE-4-company-reviews/manual-test.md) steps 3 and

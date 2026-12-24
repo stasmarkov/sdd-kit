@@ -44,6 +44,13 @@
   "sourceDirs": [
     "Sources/"
   ],
+  "uiPaths": [
+    "^(?!(.*/)?Package\\.swift$)(?!.*(Client|Service|Repository|Store|Model|DTO|Error|Endpoint|Request|Response)\\.swift$)(?!(.*/)?(Networking|Network|Persistence|Services|Models)/).*\\.swift$",
+    "ViewModel\\.swift$",
+    "\\.(xib|storyboard|strings|stringsdict|xcstrings)$",
+    "\\.xcassets/",
+    "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$"
+  ],
   "testIntegrity": {
     "testPaths": [
       "Tests?/"

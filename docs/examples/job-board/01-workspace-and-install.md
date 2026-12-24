@@ -130,7 +130,7 @@ cp ~/tools/sdd-kit/share/templates/multi-repo/CLAUDE.md CLAUDE.md   # Step 4 fir
 Simulated output (abridged):
 
 ```
-SDD Kit v4.10.0
+SDD Kit v4.11.0
 
 Changes in /Users/alex/work/hireboard/.claude
   added: …   updated: 0   removed: 0
@@ -197,7 +197,7 @@ resolving once chapter 02 creates `api/CLAUDE.md` and `web/CLAUDE.md`.
 **Product and invariants.** A pointer to the brief and the seven invariants, so every
 workflow's constitution phase sees them before deciding anything. The kit's Golden Triangle is
 business rules, architecture and API contracts
-([golden-triangle.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/share/templates/context/golden-triangle.md)). Hireboard has all
+([golden-triangle.md](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/share/templates/context/golden-triangle.md)). Hireboard has all
 three from chapter 02 on, but not all at the default paths: the validated business rules in
 `api/docs/context/business-rules.md`, the contract in `api/docs/api/api-contracts.md`, and
 architecture in `api/docs/architecture.md` instead of `docs/context/architecture.md`.
@@ -349,7 +349,7 @@ Its "Invoke as" line, next to the mode, shows the names for your install.
 Simulated output, plugin mode (abridged):
 
 ```
-Framework Health Check (plugin, v4.10.0)
+Framework Health Check (plugin, v4.11.0)
 =======================================
 Invoke as: /<name> (plugin mode: /sdd-kit:<name> only when another skill shadows the name; workflow names need sdd-kit:<name>)
 [WARN] Golden Triangle: docs/context/ not found

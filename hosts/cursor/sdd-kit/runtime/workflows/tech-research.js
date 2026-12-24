@@ -32,7 +32,7 @@ if (!question) {
 // `stack` enum, the specialist-agent map, the Detect-phase catalog and the
 // debug scan all derive from STACKS. A project never gets a
 // specialist for a stack it does not use, because the agent is looked up per detected stack.
-const STACK_SCHEMA = {"oneOf":[{"type":"object","required":["name","order","role","detect","agent","conventions","gates","debugPatterns","acceptance"],"additionalProperties":false,"properties":{"$schema":{"type":"string"},"name":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"},"order":{"type":"integer"},"role":{"type":"string","enum":["backend","frontend","fullstack","mobile"]},"detect":{"type":"string"},"agent":{"type":"object","required":["name"],"additionalProperties":false,"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"},"plugin":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"}}},"conventions":{"type":"array","items":{"type":"string"}},"gates":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"},"skipWhenScaffolded":{"type":"boolean","enum":[true]},"kind":{"type":"string","enum":["format","lint","types","test","e2e","build","security","other"]},"unless":{"type":"array","items":{"type":"string"}},"requires":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"}}]}}]},"lintFix":{"type":"object","required":["flag","fallback"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-[A-Za-z0-9=_-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}},"scriptFallback":{"type":"object","required":["dependency","manifest","minMajor","contains","fallback"],"additionalProperties":false,"properties":{"dependency":{"type":"string","pattern":"^[A-Za-z0-9@_./-]+$"},"manifest":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"},"minMajor":{"type":"integer"},"contains":{"type":"string","pattern":"^[A-Za-z0-9 _./:=-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}}}}},"debugPatterns":{"type":"array","items":{"type":"string"}},"acceptance":{"type":"string"},"notes":{"type":"string"},"devUrl":{"type":"string"},"visual":{"type":"string"},"buildGateGuard":{"type":"string"},"execWrapper":{"type":"object","required":["when","command"],"additionalProperties":false,"properties":{"when":{"type":"string","pattern":"^[A-Za-z0-9._][A-Za-z0-9._/-]*$"},"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"requiresRunning":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},{"type":"object","required":["command","jsonField","equals"],"additionalProperties":false,"properties":{"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"jsonField":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"},"equals":{"type":"string","pattern":"^[A-Za-z0-9._-]+$"},"devUrlFields":{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"}}}}]},"workdir":{"type":"object","required":["flag","root"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-{1,2}[A-Za-z][A-Za-z0-9-]*$"},"root":{"type":"string","pattern":"^(/(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+)+$"}}}}},"contractSync":{"type":"object","additionalProperties":false,"properties":{"routeListCommand":{"type":"string"},"consumer":{"type":"boolean","enum":[true]},"template":{"type":"string"}}},"skills":{"type":"object","additionalProperties":false,"properties":{"conventions":{"type":"array","items":{"type":"string"}},"testing":{"type":"array","items":{"type":"string"}},"scaffold":{"type":"array","items":{"type":"string"}}}},"packageManagers":{"type":"array","items":{"type":"object","required":["name","lockfiles","run"],"additionalProperties":false,"properties":{"name":{"type":"string"},"lockfiles":{"type":"array","items":{"type":"string"}},"run":{"type":"string"},"exec":{"type":"string"},"audit":{"type":"string"}}}},"scaffold":{"type":"object","additionalProperties":false,"properties":{"command":{"type":"string"},"tooling":{"type":"array","items":{"type":"string"}}}},"ci":{"type":"object","additionalProperties":false,"properties":{"services":{"type":"array","items":{"type":"string"}},"setup":{"type":"array","items":{"type":"string"}}}},"e2e":{"type":"object","required":["configGlob","run","convention"],"additionalProperties":false,"properties":{"configGlob":{"type":"string"},"run":{"type":"string"},"convention":{"type":"string"},"seed":{"type":"string"},"file":{"type":"string"}}},"migrations":{"type":"object","additionalProperties":false,"properties":{"status":{"type":"string"},"run":{"type":"string"},"fresh":{"type":"string"}}},"audit":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"}}}},"markers":{"type":"array","items":{"type":"string"}},"packages":{"type":"object","additionalProperties":false,"properties":{"composer":{"type":"array","items":{"type":"string"}},"npm":{"type":"array","items":{"type":"string"}}}},"e2eBackend":{"type":"object","required":["convention"],"additionalProperties":false,"properties":{"convention":{"type":"string"},"seed":{"type":"string"}}},"sourceDirs":{"type":"array","items":{"type":"string"}},"explore":{"type":"array","maxItems":15,"items":{"type":"object","required":["what","where"],"additionalProperties":false,"properties":{"what":{"type":"string","maxLength":120},"where":{"type":"string","maxLength":120}}}},"docImpact":{"type":"object","additionalProperties":false,"properties":{"endpoint":{"type":"array","items":{"type":"string"}},"schema":{"type":"array","items":{"type":"string"}},"business-rule":{"type":"array","items":{"type":"string"}},"config":{"type":"array","items":{"type":"string"}},"agent-instructions":{"type":"array","items":{"type":"string"}}}},"testIntegrity":{"type":"object","additionalProperties":false,"properties":{"testPaths":{"type":"array","items":{"type":"string"}},"skipMarkers":{"type":"array","items":{"type":"string"}}}},"security":{"type":"object","additionalProperties":false,"properties":{"skills":{"type":"array","items":{"type":"string"}},"riskPaths":{"type":"array","items":{"type":"string"}}}},"gateTemplates":{"type":"array","items":{"type":"object","required":["evidence","command"],"additionalProperties":false,"properties":{"evidence":{"type":"string"},"command":{"type":"string","pattern":"\\{script\\}"}}}},"devUrlHosts":{"type":"array","items":{"type":"string","pattern":"^[a-z0-9-]+(\\.[a-z0-9-]+)+$"}},"extends":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"}}},{"type":"array","items":{"type":"object","required":["name","order","role","detect","agent","conventions","gates","debugPatterns","acceptance"],"additionalProperties":false,"properties":{"$schema":{"type":"string"},"name":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"},"order":{"type":"integer"},"role":{"type":"string","enum":["backend","frontend","fullstack","mobile"]},"detect":{"type":"string"},"agent":{"type":"object","required":["name"],"additionalProperties":false,"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"},"plugin":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"}}},"conventions":{"type":"array","items":{"type":"string"}},"gates":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"},"skipWhenScaffolded":{"type":"boolean","enum":[true]},"kind":{"type":"string","enum":["format","lint","types","test","e2e","build","security","other"]},"unless":{"type":"array","items":{"type":"string"}},"requires":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"}}]}}]},"lintFix":{"type":"object","required":["flag","fallback"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-[A-Za-z0-9=_-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}},"scriptFallback":{"type":"object","required":["dependency","manifest","minMajor","contains","fallback"],"additionalProperties":false,"properties":{"dependency":{"type":"string","pattern":"^[A-Za-z0-9@_./-]+$"},"manifest":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"},"minMajor":{"type":"integer"},"contains":{"type":"string","pattern":"^[A-Za-z0-9 _./:=-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}}}}},"debugPatterns":{"type":"array","items":{"type":"string"}},"acceptance":{"type":"string"},"notes":{"type":"string"},"devUrl":{"type":"string"},"visual":{"type":"string"},"buildGateGuard":{"type":"string"},"execWrapper":{"type":"object","required":["when","command"],"additionalProperties":false,"properties":{"when":{"type":"string","pattern":"^[A-Za-z0-9._][A-Za-z0-9._/-]*$"},"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"requiresRunning":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},{"type":"object","required":["command","jsonField","equals"],"additionalProperties":false,"properties":{"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"jsonField":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"},"equals":{"type":"string","pattern":"^[A-Za-z0-9._-]+$"},"devUrlFields":{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"}}}}]},"workdir":{"type":"object","required":["flag","root"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-{1,2}[A-Za-z][A-Za-z0-9-]*$"},"root":{"type":"string","pattern":"^(/(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+)+$"}}}}},"contractSync":{"type":"object","additionalProperties":false,"properties":{"routeListCommand":{"type":"string"},"consumer":{"type":"boolean","enum":[true]},"template":{"type":"string"}}},"skills":{"type":"object","additionalProperties":false,"properties":{"conventions":{"type":"array","items":{"type":"string"}},"testing":{"type":"array","items":{"type":"string"}},"scaffold":{"type":"array","items":{"type":"string"}}}},"packageManagers":{"type":"array","items":{"type":"object","required":["name","lockfiles","run"],"additionalProperties":false,"properties":{"name":{"type":"string"},"lockfiles":{"type":"array","items":{"type":"string"}},"run":{"type":"string"},"exec":{"type":"string"},"audit":{"type":"string"}}}},"scaffold":{"type":"object","additionalProperties":false,"properties":{"command":{"type":"string"},"tooling":{"type":"array","items":{"type":"string"}}}},"ci":{"type":"object","additionalProperties":false,"properties":{"services":{"type":"array","items":{"type":"string"}},"setup":{"type":"array","items":{"type":"string"}}}},"e2e":{"type":"object","required":["configGlob","run","convention"],"additionalProperties":false,"properties":{"configGlob":{"type":"string"},"run":{"type":"string"},"convention":{"type":"string"},"seed":{"type":"string"},"file":{"type":"string"}}},"migrations":{"type":"object","additionalProperties":false,"properties":{"status":{"type":"string"},"run":{"type":"string"},"fresh":{"type":"string"}}},"audit":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"}}}},"markers":{"type":"array","items":{"type":"string"}},"packages":{"type":"object","additionalProperties":false,"properties":{"composer":{"type":"array","items":{"type":"string"}},"npm":{"type":"array","items":{"type":"string"}}}},"e2eBackend":{"type":"object","required":["convention"],"additionalProperties":false,"properties":{"convention":{"type":"string"},"seed":{"type":"string"}}},"sourceDirs":{"type":"array","items":{"type":"string"}},"explore":{"type":"array","maxItems":15,"items":{"type":"object","required":["what","where"],"additionalProperties":false,"properties":{"what":{"type":"string","maxLength":120},"where":{"type":"string","maxLength":120}}}},"docImpact":{"type":"object","additionalProperties":false,"properties":{"endpoint":{"type":"array","items":{"type":"string"}},"schema":{"type":"array","items":{"type":"string"}},"business-rule":{"type":"array","items":{"type":"string"}},"config":{"type":"array","items":{"type":"string"}},"agent-instructions":{"type":"array","items":{"type":"string"}}}},"testIntegrity":{"type":"object","additionalProperties":false,"properties":{"testPaths":{"type":"array","items":{"type":"string"}},"skipMarkers":{"type":"array","items":{"type":"string"}}}},"security":{"type":"object","additionalProperties":false,"properties":{"skills":{"type":"array","items":{"type":"string"}},"riskPaths":{"type":"array","items":{"type":"string"}}}},"gateTemplates":{"type":"array","items":{"type":"object","required":["evidence","command"],"additionalProperties":false,"properties":{"evidence":{"type":"string"},"command":{"type":"string","pattern":"\\{script\\}"}}}},"devUrlHosts":{"type":"array","items":{"type":"string","pattern":"^[a-z0-9-]+(\\.[a-z0-9-]+)+$"}},"extends":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"}}}}]}
+const STACK_SCHEMA = {"oneOf":[{"type":"object","required":["name","order","role","detect","agent","conventions","gates","debugPatterns","acceptance"],"additionalProperties":false,"properties":{"$schema":{"type":"string"},"name":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"},"order":{"type":"integer"},"role":{"type":"string","enum":["backend","frontend","fullstack","mobile"]},"detect":{"type":"string"},"agent":{"type":"object","required":["name"],"additionalProperties":false,"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"},"plugin":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"}}},"conventions":{"type":"array","items":{"type":"string"}},"gates":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"},"skipWhenScaffolded":{"type":"boolean","enum":[true]},"kind":{"type":"string","enum":["format","lint","types","test","e2e","build","security","other"]},"unless":{"type":"array","items":{"type":"string"}},"requires":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"}}]}}]},"lintFix":{"type":"object","required":["flag","fallback"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-[A-Za-z0-9=_-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}},"scriptFallback":{"type":"object","required":["dependency","manifest","minMajor","contains","fallback"],"additionalProperties":false,"properties":{"dependency":{"type":"string","pattern":"^[A-Za-z0-9@_./-]+$"},"manifest":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"},"minMajor":{"type":"integer"},"contains":{"type":"string","pattern":"^[A-Za-z0-9 _./:=-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}}}}},"debugPatterns":{"type":"array","items":{"type":"string"}},"acceptance":{"type":"string"},"notes":{"type":"string"},"devUrl":{"type":"string"},"visual":{"type":"string"},"buildGateGuard":{"type":"string"},"execWrapper":{"type":"object","required":["when","command"],"additionalProperties":false,"properties":{"when":{"type":"string","pattern":"^[A-Za-z0-9._][A-Za-z0-9._/-]*$"},"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"requiresRunning":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},{"type":"object","required":["command","jsonField","equals"],"additionalProperties":false,"properties":{"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"jsonField":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"},"equals":{"type":"string","pattern":"^[A-Za-z0-9._-]+$"},"devUrlFields":{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"}}}}]},"workdir":{"type":"object","required":["flag","root"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-{1,2}[A-Za-z][A-Za-z0-9-]*$"},"root":{"type":"string","pattern":"^(/(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+)+$"}}}}},"contractSync":{"type":"object","additionalProperties":false,"properties":{"routeListCommand":{"type":"string"},"consumer":{"type":"boolean","enum":[true]},"template":{"type":"string"}}},"skills":{"type":"object","additionalProperties":false,"properties":{"conventions":{"type":"array","items":{"type":"string"}},"testing":{"type":"array","items":{"type":"string"}},"scaffold":{"type":"array","items":{"type":"string"}}}},"packageManagers":{"type":"array","items":{"type":"object","required":["name","lockfiles","run"],"additionalProperties":false,"properties":{"name":{"type":"string"},"lockfiles":{"type":"array","items":{"type":"string"}},"run":{"type":"string"},"exec":{"type":"string"},"audit":{"type":"string"}}}},"scaffold":{"type":"object","additionalProperties":false,"properties":{"command":{"type":"string"},"tooling":{"type":"array","items":{"type":"string"}}}},"ci":{"type":"object","additionalProperties":false,"properties":{"services":{"type":"array","items":{"type":"string"}},"setup":{"type":"array","items":{"type":"string"}}}},"e2e":{"type":"object","required":["configGlob","run","convention"],"additionalProperties":false,"properties":{"configGlob":{"type":"string"},"run":{"type":"string"},"convention":{"type":"string"},"seed":{"type":"string"},"file":{"type":"string"}}},"migrations":{"type":"object","additionalProperties":false,"properties":{"status":{"type":"string"},"run":{"type":"string"},"fresh":{"type":"string"}}},"audit":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"}}}},"markers":{"type":"array","items":{"type":"string"}},"packages":{"type":"object","additionalProperties":false,"properties":{"composer":{"type":"array","items":{"type":"string"}},"npm":{"type":"array","items":{"type":"string"}}}},"e2eBackend":{"type":"object","required":["convention"],"additionalProperties":false,"properties":{"convention":{"type":"string"},"seed":{"type":"string"}}},"sourceDirs":{"type":"array","items":{"type":"string"}},"uiPaths":{"type":"array","items":{"type":"string"}},"explore":{"type":"array","maxItems":15,"items":{"type":"object","required":["what","where"],"additionalProperties":false,"properties":{"what":{"type":"string","maxLength":120},"where":{"type":"string","maxLength":120}}}},"docImpact":{"type":"object","additionalProperties":false,"properties":{"endpoint":{"type":"array","items":{"type":"string"}},"schema":{"type":"array","items":{"type":"string"}},"business-rule":{"type":"array","items":{"type":"string"}},"config":{"type":"array","items":{"type":"string"}},"agent-instructions":{"type":"array","items":{"type":"string"}}}},"testIntegrity":{"type":"object","additionalProperties":false,"properties":{"testPaths":{"type":"array","items":{"type":"string"}},"skipMarkers":{"type":"array","items":{"type":"string"}}}},"security":{"type":"object","additionalProperties":false,"properties":{"skills":{"type":"array","items":{"type":"string"}},"riskPaths":{"type":"array","items":{"type":"string"}}}},"gateTemplates":{"type":"array","items":{"type":"object","required":["evidence","command"],"additionalProperties":false,"properties":{"evidence":{"type":"string"},"command":{"type":"string","pattern":"\\{script\\}"}}}},"devUrlHosts":{"type":"array","items":{"type":"string","pattern":"^[a-z0-9-]+(\\.[a-z0-9-]+)+$"}},"extends":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"}}},{"type":"array","items":{"type":"object","required":["name","order","role","detect","agent","conventions","gates","debugPatterns","acceptance"],"additionalProperties":false,"properties":{"$schema":{"type":"string"},"name":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"},"order":{"type":"integer"},"role":{"type":"string","enum":["backend","frontend","fullstack","mobile"]},"detect":{"type":"string"},"agent":{"type":"object","required":["name"],"additionalProperties":false,"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"},"plugin":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"}}},"conventions":{"type":"array","items":{"type":"string"}},"gates":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"},"skipWhenScaffolded":{"type":"boolean","enum":[true]},"kind":{"type":"string","enum":["format","lint","types","test","e2e","build","security","other"]},"unless":{"type":"array","items":{"type":"string"}},"requires":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"}}]}}]},"lintFix":{"type":"object","required":["flag","fallback"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-[A-Za-z0-9=_-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}},"scriptFallback":{"type":"object","required":["dependency","manifest","minMajor","contains","fallback"],"additionalProperties":false,"properties":{"dependency":{"type":"string","pattern":"^[A-Za-z0-9@_./-]+$"},"manifest":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"},"minMajor":{"type":"integer"},"contains":{"type":"string","pattern":"^[A-Za-z0-9 _./:=-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}}}}},"debugPatterns":{"type":"array","items":{"type":"string"}},"acceptance":{"type":"string"},"notes":{"type":"string"},"devUrl":{"type":"string"},"visual":{"type":"string"},"buildGateGuard":{"type":"string"},"execWrapper":{"type":"object","required":["when","command"],"additionalProperties":false,"properties":{"when":{"type":"string","pattern":"^[A-Za-z0-9._][A-Za-z0-9._/-]*$"},"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"requiresRunning":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},{"type":"object","required":["command","jsonField","equals"],"additionalProperties":false,"properties":{"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"jsonField":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"},"equals":{"type":"string","pattern":"^[A-Za-z0-9._-]+$"},"devUrlFields":{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"}}}}]},"workdir":{"type":"object","required":["flag","root"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-{1,2}[A-Za-z][A-Za-z0-9-]*$"},"root":{"type":"string","pattern":"^(/(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+)+$"}}}}},"contractSync":{"type":"object","additionalProperties":false,"properties":{"routeListCommand":{"type":"string"},"consumer":{"type":"boolean","enum":[true]},"template":{"type":"string"}}},"skills":{"type":"object","additionalProperties":false,"properties":{"conventions":{"type":"array","items":{"type":"string"}},"testing":{"type":"array","items":{"type":"string"}},"scaffold":{"type":"array","items":{"type":"string"}}}},"packageManagers":{"type":"array","items":{"type":"object","required":["name","lockfiles","run"],"additionalProperties":false,"properties":{"name":{"type":"string"},"lockfiles":{"type":"array","items":{"type":"string"}},"run":{"type":"string"},"exec":{"type":"string"},"audit":{"type":"string"}}}},"scaffold":{"type":"object","additionalProperties":false,"properties":{"command":{"type":"string"},"tooling":{"type":"array","items":{"type":"string"}}}},"ci":{"type":"object","additionalProperties":false,"properties":{"services":{"type":"array","items":{"type":"string"}},"setup":{"type":"array","items":{"type":"string"}}}},"e2e":{"type":"object","required":["configGlob","run","convention"],"additionalProperties":false,"properties":{"configGlob":{"type":"string"},"run":{"type":"string"},"convention":{"type":"string"},"seed":{"type":"string"},"file":{"type":"string"}}},"migrations":{"type":"object","additionalProperties":false,"properties":{"status":{"type":"string"},"run":{"type":"string"},"fresh":{"type":"string"}}},"audit":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"}}}},"markers":{"type":"array","items":{"type":"string"}},"packages":{"type":"object","additionalProperties":false,"properties":{"composer":{"type":"array","items":{"type":"string"}},"npm":{"type":"array","items":{"type":"string"}}}},"e2eBackend":{"type":"object","required":["convention"],"additionalProperties":false,"properties":{"convention":{"type":"string"},"seed":{"type":"string"}}},"sourceDirs":{"type":"array","items":{"type":"string"}},"uiPaths":{"type":"array","items":{"type":"string"}},"explore":{"type":"array","maxItems":15,"items":{"type":"object","required":["what","where"],"additionalProperties":false,"properties":{"what":{"type":"string","maxLength":120},"where":{"type":"string","maxLength":120}}}},"docImpact":{"type":"object","additionalProperties":false,"properties":{"endpoint":{"type":"array","items":{"type":"string"}},"schema":{"type":"array","items":{"type":"string"}},"business-rule":{"type":"array","items":{"type":"string"}},"config":{"type":"array","items":{"type":"string"}},"agent-instructions":{"type":"array","items":{"type":"string"}}}},"testIntegrity":{"type":"object","additionalProperties":false,"properties":{"testPaths":{"type":"array","items":{"type":"string"}},"skipMarkers":{"type":"array","items":{"type":"string"}}}},"security":{"type":"object","additionalProperties":false,"properties":{"skills":{"type":"array","items":{"type":"string"}},"riskPaths":{"type":"array","items":{"type":"string"}}}},"gateTemplates":{"type":"array","items":{"type":"object","required":["evidence","command"],"additionalProperties":false,"properties":{"evidence":{"type":"string"},"command":{"type":"string","pattern":"\\{script\\}"}}}},"devUrlHosts":{"type":"array","items":{"type":"string","pattern":"^[a-z0-9-]+(\\.[a-z0-9-]+)+$"}},"extends":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"}}}}]}
 const STACK_LIMITS = { maxString: 500, maxItems: 32, maxEntries: 8, maxRawLength: 65536 }
 const STACKS = {
   laravel: {
@@ -213,6 +213,7 @@ const STACK_EXTRAS = {
     ],
     markers: ['artisan'],
     sourceDirs: ['app/', 'routes/', 'database/'],
+    uiPaths: ['\\.blade\\.php$', '(^|/)resources/(views|css|sass|scss|less|js|ts|lang|images|svg|fonts)/', '(^|/)lang/', '(^|/)(Filament|Livewire|Nova)/', '(^|/)app/View/', '\\.([jt]sx|vue|svelte|html?)$', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$'],
     explore: [
       { what: 'Routes', where: 'routes/api.php, routes/web.php' },
       { what: 'Controllers', where: 'app/Http/Controllers/**/*.php' },
@@ -299,6 +300,7 @@ const STACK_EXTRAS = {
     markers: ['core/lib/Drupal.php', 'web/core/lib/Drupal.php', 'docroot/core/lib/Drupal.php'],
     packages: { composer: ['drupal/core', 'drupal/core-recommended'] },
     sourceDirs: ['web/modules/custom/', 'web/themes/custom/', 'docroot/modules/custom/', 'docroot/themes/custom/', 'modules/'],
+    uiPaths: ['\\.(twig|theme|module|html?|js)$', '(^|/)(themes|templates|components|css)/', '\\.(libraries|breakpoints|layouts)\\.yml$', '(^|/)src/(Form|Element|Controller|Hook)/', '(^|/)src/Plugin/(Block|Field|Layout|Filter|views|Menu)/', '(^|/)(core\\.entity_(view|form)_display|views\\.view|block\\.block|image\\.style|responsive_image\\.styles|system\\.(theme|menu))\\.', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$'],
     explore: [
       { what: 'Routes', where: '**/*.routing.yml' },
       { what: 'Controllers', where: '**/src/Controller/**/*.php' },
@@ -378,6 +380,7 @@ const STACK_EXTRAS = {
       { name: 'npm', lockfiles: ['package-lock.json'], run: 'npm', exec: 'npx' },
     ],
     sourceDirs: ['app/', 'src/', 'components/', 'lib/'],
+    uiPaths: ['\\.([jt]sx|mdx|html?)$', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)', '(^|/)(messages|locales?|i18n)/', '(^|/)public/', '(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$'],
     explore: [
       { what: 'Routes and pages', where: 'app/**/page.tsx, app/**/layout.tsx' },
       { what: 'Route handlers', where: 'app/**/route.ts' },
@@ -416,6 +419,7 @@ const STACK_EXTRAS = {
       { name: 'npm', lockfiles: ['package-lock.json'], run: 'npm', exec: 'npx' },
     ],
     sourceDirs: ['app/', 'src/', 'components/', 'pages/', 'composables/', 'server/'],
+    uiPaths: ['\\.(vue|[jt]sx|mdx|html?)$', '(^|/)content/.*\\.md$', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)', '(^|/)(messages|locales?|i18n)/', '(^|/)public/', '(^|/)(app|nuxt)\\.config\\.[jt]s$', '(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$'],
     docImpact: {
       endpoint: ['(^|/)server/(api|routes)/', '(^|/)openapi[^/]*\\.(ya?ml|json)$'],
       schema: ['(^|/)migrations?/', '\\.sql$'],
@@ -438,6 +442,7 @@ const STACK_EXTRAS = {
     },
     markers: ['*.xcodeproj', 'Package.swift'],
     sourceDirs: ['Sources/'],
+    uiPaths: ['^(?!(.*/)?Package\\.swift$)(?!.*(Client|Service|Repository|Store|Model|DTO|Error|Endpoint|Request|Response)\\.swift$)(?!(.*/)?(Networking|Network|Persistence|Services|Models)/).*\\.swift$', 'ViewModel\\.swift$', '\\.(xib|storyboard|strings|stringsdict|xcstrings)$', '\\.xcassets/', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$'],
     testIntegrity: { testPaths: ['Tests?/'], skipMarkers: ['XCTSkip(', 'XCTSkipIf(', 'XCTSkipUnless('] },
     security: {
       skills: ['api-security'],
@@ -467,6 +472,7 @@ const STACK_EXTRAS = {
       { name: 'npm', lockfiles: ['package-lock.json'], run: 'npm', exec: 'npx' },
     ],
     sourceDirs: ['src/'],
+    uiPaths: ['\\.[jt]sx$', '(^|/)src/ui/', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)', '(^|/)(messages|locales?|i18n)/', '(^|/)app\\.(json|config\\.[jt]s)$'],
     explore: [
       { what: 'Routes and screens', where: 'src/app/**/*.tsx, src/features/**' },
       { what: 'API client and types', where: 'src/api/**' },
@@ -484,6 +490,7 @@ const STACK_EXTRAS = {
     },
   },
   other: {
+    uiPaths: ['\\.([jt]sx|vue|svelte|astro|mdx|[a-z]?html?|erb|haml|slim|ejs|hbs|mustache|njk|liquid|jinja2?|j2|tmpl|cshtml|razor|jsp|xaml|storyboard)$', '(^|/)(templates?|views?|layouts?|partials|themes?|components|pages|screens|widgets|public|assets)/', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)', '(^|/)(messages|locales?|i18n)/', '(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$'],
     docImpact: {
       endpoint: ['(^|/)routes?/', '(^|/)openapi[^/]*\\.(ya?ml|json)$', '(^|/)swagger[^/]*\\.(ya?ml|json)$'],
       schema: ['(^|/)migrations?/', '\\.sql$', '(^|/)schema\\.[^/]+$'],
@@ -524,19 +531,19 @@ const FIRST_PARTY_PLUGINS = [
   'sdd-kit-react-native',
 ]
 const FIRST_PARTY_HASHES = {
-  drupal: '84a2dc7dcef6c1f1e0a26f7ea940c546d22b273453a6645482e5a3918f6a3ada',
-  ios: '5d0c6a57a8da31bd811e2e14e264ff3252ec789f1d450d7fb1c6c42ba11f59c5',
-  laravel: '3e16ca6d67effb631671c0b8c5777c5e6e4157e0a87d2d1bc1c5e3708ac6d605',
-  nextjs: 'e65e27004e2c4ea85acb074c0bc37c066768f0cf9f373e94297d094e86977645',
-  nuxt: 'fec759b91ee44eec49a4c4c1b50493770856c54a155d0ff367a1dddec013ed19',
-  'react-native': '7a1e1b2f8b2297a82c59e6a77a2072914c8709f0cef9ac0080c7c4d95586c8f0',
+  drupal: 'a7ab88868f4c38fea9fc310846c1b43b74c8c331a7b554c546d15cf16d055767',
+  ios: '4b24a543a4fad03b5cf455dedec235df5a50d54bd21c1544ce6631f87109763c',
+  laravel: '66861da1de55b29ee41e2279c50abd91e3ba923db817fa61bd67bce6b49cf4c0',
+  nextjs: 'f4d4669071dd5b2b5302d2ac28f1177102b5ed9a2d4d5ecae974f29b65c9f4f5',
+  nuxt: 'cb017bb2642adf9f3e3154ca0628ff64d93cd1f85890b85632060c3fc529973d',
+  'react-native': 'c8c33b31223234cb4c9e87064f7e161447261de854d372a4f7654fe5e09d3893',
 }
 const FIRST_PARTY_FILE_HASHES = {
-  drupal: '84a2dc7dcef6c1f1e0a26f7ea940c546d22b273453a6645482e5a3918f6a3ada',
-  ios: '5d0c6a57a8da31bd811e2e14e264ff3252ec789f1d450d7fb1c6c42ba11f59c5',
-  laravel: '3e16ca6d67effb631671c0b8c5777c5e6e4157e0a87d2d1bc1c5e3708ac6d605',
-  nextjs: 'b4a646262a8b650b5ee300bffd5b31bdf6e6381f6a5c58d3a89908b4bc10e723',
-  'react-native': '7a1e1b2f8b2297a82c59e6a77a2072914c8709f0cef9ac0080c7c4d95586c8f0',
+  drupal: 'a7ab88868f4c38fea9fc310846c1b43b74c8c331a7b554c546d15cf16d055767',
+  ios: '4b24a543a4fad03b5cf455dedec235df5a50d54bd21c1544ce6631f87109763c',
+  laravel: '66861da1de55b29ee41e2279c50abd91e3ba923db817fa61bd67bce6b49cf4c0',
+  nextjs: 'e964b243ee4c06b84757175d5c4b69c851a91ce1ca68423506cb8d44ab038337',
+  'react-native': 'c8c33b31223234cb4c9e87064f7e161447261de854d372a4f7654fe5e09d3893',
 }
 const DEV_URL_HOSTS = [
   'ddev.site',
@@ -579,7 +586,7 @@ const HOSTS = {
     skillsDir: '.cursor/skills',
   },
 }
-const KIT_VERSION = '4.10.0'
+const KIT_VERSION = '4.11.0'
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
 
 // Keys inlined at build time. Overlay manifests can never replace them.
@@ -622,6 +629,38 @@ function debugScanFor(stack) {
 // A repo is the frontend when its detected role says so or its stack's manifest does.
 function isFrontendRepo(r) {
   return r.role === 'frontend' || !!(hasOwn(STACKS, r.stack) && STACKS[r.stack].role === 'frontend')
+}
+
+/**
+ * The repo a label names, by the first of these that fits any repo: stack, role, path or folder name. When
+ * several fit, the one that holds all the listed files wins, else the only one that is not empty. Without a
+ * label the work belongs to the primary repo; with a single repo that is not empty, any other label does too.
+ * @param {string|undefined} label the label of a task, such as a role or a stack key
+ * @param {string[]|undefined} files the files the task lists
+ * @param {{ path: string, role: string, stack: string, empty?: boolean }[]} repos every detected repo
+ * @param {object} primary the repo of work without a label
+ * @returns {{ repo: object|null, reason: string }} repo is null when none or several fit; reason then lists the repos
+ * @example repoForLabel('frontend', [], [{ path: 'api', role: 'backend' }, { path: 'app', role: 'frontend' }], api).repo.path // 'app'
+ */
+function repoForLabel(label, files, repos, primary) {
+  const name = String(label || '').trim().toLowerCase()
+  if (!name) return { repo: primary, reason: '' }
+  // Only a repo Detect calls fullstack takes both labels: the catch-all stack declares that role for any repo.
+  const rolesOf = (r) => (r.role === 'fullstack' ? ['fullstack', 'backend', 'frontend'] : [r.role, hasOwn(STACKS, r.stack) ? STACKS[r.stack].role : null])
+  const folder = normalRepoPath(name)
+  const fits = [
+    (r) => r.stack === name || (hasOwn(EXTENDS, name) && EXTENDS[name] === r.stack),
+    (r) => rolesOf(r).includes(name),
+    (r) => [normalRepoPath(r.path), normalRepoPath(r.path).split('/').pop()].some((p) => p.toLowerCase() === folder),
+  ].map((by) => repos.filter(by)).find((list) => list.length) || []
+  const listed = (files || []).map(normalFile).filter(Boolean)
+  const holders = listed.length ? fits.filter((r) => listed.every((f) => f.startsWith(`${normalRepoPath(r.path)}/`))) : []
+  const live = repos.filter((r) => !r.empty)
+  const choices = [fits, holders, fits.filter((r) => !r.empty), fits.length ? [] : live]
+  const only = choices.find((list) => list.length === 1)
+  if (only) return { repo: only[0], reason: '' }
+  const shown = (list) => list.map((r) => `${r.path} (${r.role}, ${r.stack})`).join(', ')
+  return { repo: null, reason: fits.length ? `fits several repos: ${shown(fits)}` : `fits none of the repos: ${shown(live)}` }
 }
 
 // Stack-specific build-gate warning from the manifest, with {devUrl} filled in; '' when the stack has none.
@@ -984,6 +1023,18 @@ function repoDevUrl(r) {
   const hosts = r.reportedDevHosts
   return (isDevUrl(r.devUrl, hosts) ? r.devUrl : '') || (isDevUrl(manifestUrl, hosts) ? manifestUrl : '')
 }
+
+/**
+ * Repo path as Detect reports it, compared without a leading "./" or trailing "/".
+ * @param {string} p
+ * @returns {string}  "." for the current directory
+ */
+function normalRepoPath(p) {
+  return String(p || '.').replace(/^(\.\/)+/, '').replace(/\/+$/, '') || '.'
+}
+
+// Detect rule for a repo that holds no file yet. A repo Detect does not call empty counts as one with files.
+const EMPTY_REPO_RULE = "For EACH git work tree also run `git -C <path> ls-files --cached --others --exclude-standard -- . ':(exclude).ai' ':(exclude,glob)**/.DS_Store'` and set empty=true only when it succeeds and prints nothing; otherwise empty=false."
 
 /**
  * args.repos in either accepted form as one list of { path, role?, url? }: an array of such entries (or of
@@ -1410,8 +1461,8 @@ function stackCatalog() {
 // default (which changes between releases).
 // Aliases follow each new release, which suits personal use. For team
 // reproducibility, distribute a version with full model IDs here
-// (e.g. 'claude-opus-5-5'), or pin per run: args.models = { deep: 'claude-opus-5-5' }
-// or { deep: { model: 'claude-opus-5-5', effort: 'xhigh' } }.
+// (e.g. 'claude-opus-5-6'), or pin per run: args.models = { deep: 'claude-opus-5-6' }
+// or { deep: { model: 'claude-opus-5-6', effort: 'xhigh' } }.
 const MODEL_TIERS = {
   deep: { model: 'opus', effort: 'high' }, // investigation, specs, review, acceptance, decisions
   standard: { model: 'sonnet', effort: 'medium' }, // implementation, fixes, gates, verification votes
@@ -1481,7 +1532,7 @@ let discoveryMode = null
  * costSnapshot phase, or null when the run has no budget. probesFailed counts candidate
  * names agent() rejected while resolving an agent type.
  */
-const RUN_COST = { phases: {}, probesFailed: 0, cap: { limit: null, used: 0, refused: 0, phase: null } }
+const RUN_COST = { phases: {}, probesFailed: 0, cap: { limit: null, used: 0, refused: 0, phase: null, held: false } }
 let costMark = null
 
 /** Highest value args.maxAgents accepts: the runtime's own per-run backstop. */
@@ -1509,6 +1560,24 @@ function setAgentCap(value, fallback, exempt = []) {
   }
   cap.limit = value
   return []
+}
+
+/** Calls that may use the reserve while it is held: the one agent that runs the gate script. */
+const AGENT_RESERVE_LABELS = new Set(['baseline:run', 'gates:run'])
+
+/**
+ * Keeps part of the agent cap for the checks at the end of a run: a quarter of the cap, at most 20. While
+ * it is held, every other call is refused once only the reserve is left.
+ * @param {boolean} held true from the start of the run, false when its final checks begin
+ */
+function holdAgentReserve(held) {
+  RUN_COST.cap.held = held
+}
+
+/** The number of agents kept back now; 0 without a cap or once the final checks have begun. */
+function agentReserve() {
+  const { limit, held } = RUN_COST.cap
+  return held && limit !== null ? Math.min(20, Math.floor(limit / 4)) : 0
 }
 
 /** Highest value args.maxFindings accepts. */
@@ -1827,10 +1896,11 @@ async function runAgent(prompt, opts) {
   if (hostAborted()) return null
   const phaseName = (opts && opts.phase) || 'unphased'
   const cap = RUN_COST.cap
-  if (cap.limit !== null && cap.used >= cap.limit && !AGENT_CAP_EXEMPT.has(phaseName)) {
+  const reserve = opts && AGENT_RESERVE_LABELS.has(opts.label) ? 0 : agentReserve()
+  if (cap.limit !== null && cap.used >= cap.limit - reserve && !AGENT_CAP_EXEMPT.has(phaseName)) {
     if (cap.refused === 0) {
       cap.phase = phaseName
-      log(`Agent cap of ${cap.limit} reached in ${phaseName}; later agent calls are refused and their checks do not run. Fix: re-run with a higher maxAgents`)
+      log(`Agent cap of ${cap.limit} reached in ${phaseName}${reserve ? ` (${reserve} kept for the final checks)` : ''}; later agent calls are refused and their checks do not run. Fix: re-run with a higher maxAgents`)
     }
     cap.refused += 1
     return null
@@ -2441,7 +2511,7 @@ function firstPartyEntry(key) {
 }
 
 // Optional manifest blocks copied unchanged into STACK_EXTRAS.
-const MANIFEST_EXTRA_FIELDS = ['skills', 'scaffold', 'ci', 'e2e', 'e2eBackend', 'migrations', 'audit', 'markers', 'packages', 'packageManagers', 'sourceDirs', 'explore', 'docImpact', 'testIntegrity', 'security', 'gateTemplates']
+const MANIFEST_EXTRA_FIELDS = ['skills', 'scaffold', 'ci', 'e2e', 'e2eBackend', 'migrations', 'audit', 'markers', 'packages', 'packageManagers', 'sourceDirs', 'uiPaths', 'explore', 'docImpact', 'testIntegrity', 'security', 'gateTemplates']
 
 /**
  * The one projection of a manifest entry onto the registry: its STACKS row plus the trait and extra
@@ -4068,6 +4138,111 @@ async function runRepoGates(repo, instructionsFor, runOpts) {
   return { ...result, repo: repo.path, gates: [...reported, ...plan.fixed] }
 }
 
+// One call that runs the gates of every repo from the kit's script and returns what the script printed.
+const GATE_SCRIPT_SCHEMA = {
+  type: 'object',
+  required: ['found', 'planHash', 'results'],
+  properties: {
+    found: { type: 'boolean' },
+    planHash: { type: 'string' },
+    results: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['repo', 'name', 'status', 'exitCode'],
+        properties: {
+          repo: { type: 'string' },
+          name: { type: 'string' },
+          status: { type: 'string', enum: ['pass', 'fail', 'stopped'] },
+          exitCode: { type: ['integer', 'null'] },
+          log: { type: 'string' },
+          matches: { type: 'integer' },
+        },
+      },
+    },
+  },
+}
+const DEBUG_SCAN_GATE = 'Debug scan'
+
+/**
+ * A repo's part of the gate-script plan: its planned commands and the debug scan of its stack.
+ * @param {object} repo the detected repo
+ * @param {string} label names the log files, as in gateLogRules
+ * @returns {object|null} null when a gate agent must run the gates: on another host, for a plan that runs no command, or
+ *   for a stack whose build gate needs an agent to watch the dev server
+ */
+function gateScriptEntry(repo, label) {
+  const plan = gatePlanFor(repo)
+  if (HOST !== 'claude' || plan.untrusted || plan.declined || !plan.run.length || traitsFor(repo.stack).buildGateGuard) return null
+  const extras = extrasFor(repo.stack)
+  const own = hasOwnDebugPatterns(repo.stack)
+  return {
+    path: repo.path,
+    label,
+    gates: plan.run.map((g) => ({ name: g.name, command: g.command })),
+    debug: { patterns: STACKS[own ? repo.stack : 'other'].debugPatterns, dirs: extras.sourceDirs || [], testPaths: (extras.testIntegrity || {}).testPaths || [], fail: own },
+  }
+}
+
+/**
+ * Runs the plan entries through scripts/run-gates.mjs with one agent. The plan is data on standard input,
+ * and the script's hash of what it read must match the plan made here.
+ * @param {object[]} entries gateScriptEntry results
+ * @param {object} runOpts options for runAgent
+ * @returns {Promise<Map<object, object[]>>} an entry's results, one per gate; an entry without a complete result is absent
+ */
+async function runGateScript(entries, runOpts) {
+  const done = new Map()
+  if (!entries.length) return done
+  const text = JSON.stringify({ repos: entries })
+  const reply = await runAgent(
+    `Run the kit's gate script once and return what it prints. Do nothing else: do not fix, judge, explain or repeat a gate.
+Find the first of .claude/scripts/run-gates.mjs, ~/.claude/scripts/run-gates.mjs and the newest match of ~/.claude/plugins/cache/*/sdd-kit/*/scripts/run-gates.mjs (the Bash tool does not get CLAUDE_PLUGIN_ROOT, so list that glob) that exists. When none exists, return found=false, an empty planHash and no results.
+Otherwise run exactly this with Bash from the current folder, with a timeout of 600000 ms, changing only <that script>:
+node <that script> <<'SDD_GATE_PLAN'
+${text}
+SDD_GATE_PLAN
+Return found=true and the printed planHash and results unchanged. When it prints no JSON, return found=true, an empty planHash and no results.`,
+    { schema: GATE_SCRIPT_SCHEMA, agentType: 'code-explorer', ...runOpts }
+  )
+  if (!reply || reply.found !== true || reply.planHash !== sha256Hex(text)) {
+    log(`Gates: ${!reply ? 'the gate script returned nothing' : reply.found !== true ? 'the gate script was not found' : 'the gate script did not run this plan'}; gate agents run the gates`)
+    return done
+  }
+  const results = Array.isArray(reply.results) ? reply.results : []
+  for (const entry of entries) {
+    const names = [...entry.gates.map((g) => g.name), ...(entry.debug ? [DEBUG_SCAN_GATE] : [])]
+    const rows = names.map((name) => results.filter((x) => x && x.repo === entry.path && x.name === name))
+    if (rows.every((found) => found.length === 1)) done.set(entry, rows.flat())
+    else log(`Gates: the script result for ${entry.path} is incomplete; a gate agent runs its gates`)
+  }
+  return done
+}
+
+const scriptGatePassed = (x) => x.status === 'pass' && x.exitCode === 0
+
+/** A repo's gate result from script results that all passed, in the shape runRepoGates returns. */
+function scriptedRepoGates(repo, rows) {
+  const plan = gatePlanFor(repo)
+  const wrapper = execWrapperFor(repo)
+  const wrapped = new Set(plan.run.filter((g) => g.wrapped).map((g) => g.name))
+  const gates = rows.map((x) => ({
+    name: x.name,
+    status: 'pass',
+    details: wrapped.has(x.name) ? `(via ${wrapper.command})` : x.matches ? `warning: ${x.matches} debug statement(s), log: ${x.log}` : '',
+  }))
+  return { repo: repo.path, gates: [...gates, ...plan.fixed], allPassed: plan.fixed.every((g) => g.status === 'skip') }
+}
+
+/** What a gate agent is told about gates the script already ran; '' when there is no script result. */
+function scriptedGatesNote(rows) {
+  if (!rows) return ''
+  return `
+The kit's script already ran these gates on the current code:
+${rows.map((x) => `- ${x.name}: ${scriptGatePassed(x) ? 'pass' : x.status === 'stopped' ? 'stopped at the time limit' : `fail (exit code ${x.exitCode})`}, log: ${x.log || '(none)'}`).join('\n')}
+Report the passed ones as pass without running them. For each other gate read its log and report the failure from it, with that log path; run the gate again only when its log is not enough. Exit code 126 or 127 means that the tool could not start.`
+}
+
 const normalFile = (f) => String(f || '').trim().replace(/^(\.\/)+/, '')
 
 /** Whether two reported paths name the same file; one may carry a longer prefix (an absolute or container path). */
@@ -4555,11 +4730,17 @@ const FINDINGS_SCHEMA = {
           description: { type: 'string' },
           convention: { type: 'string' },
           excerpt: { type: 'string' },
+          trigger: { type: 'string' },
+          wrongResult: { type: 'string' },
+          whyUnguarded: { type: 'string' },
         },
       },
     },
   },
 }
+/** The texts that prove a critical or major finding. */
+const PROOF_FIELDS = ['trigger', 'wrongResult', 'whyUnguarded']
+const PROOF_RULE = 'Prove every critical or major finding in three fields: trigger (the input or state that causes it; for a finding about a test, the fault the test would let through), wrongResult (what goes wrong) and whyUnguarded (why no existing guard, check or test stops it). Without all three it is lowered to minor. An empty findings list is a valid answer.'
 
 const EXCERPT_LIMIT = 2000
 const EXCERPT_MARKER = '[excerpt truncated]'
@@ -4578,8 +4759,33 @@ function clipExcerpt(excerpt) {
 const SEVERITY_RANK = { critical: 0, major: 1, minor: 2 }
 
 /**
+ * Lowers each critical or major finding that lacks one of the proof texts to minor.
+ * @param {object[]} findings a dimension's findings, before the cap
+ * @returns {object[]} a lowered finding carries loweredFrom (its first severity) and missingProof (the field names)
+ */
+function lowerUnproven(findings) {
+  return findings.map((f) => {
+    const missingProof = isBlockingFinding(f) ? PROOF_FIELDS.filter((k) => typeof f[k] !== 'string' || !f[k].trim()) : []
+    return missingProof.length ? { ...f, severity: 'minor', loweredFrom: f.severity, missingProof } : f
+  })
+}
+
+/** The lowered findings of a review as the report lists them: checked, skipped by the cap or refuted. */
+function loweredList(findings) {
+  return findings.filter((f) => f.loweredFrom).map((f) => ({
+    title: f.title, file: f.file, line: f.line, dimension: f.dimension, severity: f.severity, loweredFrom: f.loweredFrom, missingProof: f.missingProof,
+    check: f.confirmed ? 'confirmed' : f.refuted ? 'refuted' : f.reason || 'no answer',
+  }))
+}
+
+/** The report-prompt line for lowered findings, ending in a newline; '' when there are none. */
+function loweredLine(lowered) {
+  return lowered.length ? `Lowered findings (list every one with its first severity and the missing proof text; they are minor and do not block): ${JSON.stringify(lowered)}\n` : ''
+}
+
+/**
  * Caps one dimension's findings. Every critical and major finding is kept; the remaining slots are filled
- * in severity, file, line and title order, so the same reviewer output always gives the same selection and order.
+ * in severity (lowered findings first among the minor ones), file, line and title order, so the same reviewer output always gives the same selection and order.
  * @param {object[]} findings a dimension's findings
  * @param {number} [max] findings kept per dimension (the run's args.maxFindings by default)
  * @returns {{ kept: object[], skipped: object[] }} skipped = the lower-severity findings beyond the cap
@@ -4590,6 +4796,7 @@ function capFindings(findings, max = REVIEW_CAP.maxFindings) {
   const sorted = [...findings].sort(
     (a, b) =>
       rank(a) - rank(b) ||
+      cmp(a.loweredFrom ? 0 : 1, b.loweredFrom ? 0 : 1) ||
       cmp(a.file ? 0 : 1, b.file ? 0 : 1) ||
       cmp(String(a.file || ''), String(b.file || '')) ||
       cmp(Number.isInteger(a.line) ? a.line : Infinity, Number.isInteger(b.line) ? b.line : Infinity) ||
@@ -4633,69 +4840,33 @@ const REVIEW_VERDICT_SCHEMA = {
   },
 }
 
-const VERIFY_LENSES = {
-  correctness: 'does the cited code really behave the way the finding claims?',
-  reproducibility: 'can you name a concrete input, state or call path in this code that triggers it?',
-  severity: 'this vote breaks a tie: weigh the evidence both ways and decide whether its impact makes it a real defect in this code',
-}
-
 /**
- * Tallies the verifier votes that returned for one finding.
- * @param {object[]} votes  verdict replies, nulls already removed
- * @param {number} needed  votes that decide the finding either way (2, or 1 for a minor design finding)
- * @returns {{confirmed: boolean, refuted: boolean, fixSize?: string, reasons: string[]}}
- *   refuted = at least `needed` votes returned real=false; fixSize is 'trivial' only when every yes vote says so
- */
-function tallyVotes(votes, needed) {
-  const yes = votes.filter((v) => v.real === true)
-  const confirmed = yes.length >= needed
-  const refuted = votes.filter((v) => v.real === false).length >= needed
-  const out = { confirmed, refuted, reasons: yes.map((v) => v.reason).filter(Boolean) }
-  if (confirmed) {
-    const sizes = yes.map((v) => v.fixSize)
-    out.fixSize = sizes.every((z) => z === 'trivial') ? 'trivial' : sizes.includes('large') ? 'large' : 'small'
-  }
-  return out
-}
-
-/**
- * Builds the verifier of a review: two votes (one for a minor design finding) and a severity tie-break
- * only when they split or one is missing. The lens line goes last so every vote on one finding shares its
- * prompt prefix up to it. In the Fix stage the same votes re-check a finding the agent reports fixed.
+ * Builds the verifier of a review: one agent per finding. No answer leaves the finding unverified, and
+ * nobody is asked a second time. In the Fix stage the same check runs on a finding reported as fixed.
  * @param {{ subject: string, models: object }} ctx  subject = what is reviewed; models = the workflow's phase models
- * @returns {(f: object, dim: { key: string }, stage?: string) => Promise<object>}
+ * @returns {(f: object, dim: { key: string }, stage?: string) => Promise<{ confirmed: boolean, refuted: boolean, unverified?: boolean, fixSize?: string, reasons: string[] }>}
  */
 function makeFindingVerifier({ subject, models }) {
-  const vote = (f, dim, lens, stage) =>
-    runAgent(
+  return async function verifyFinding(f, dim, stage = 'Review') {
+    const label = `${stage === 'Fix' ? 'reverify' : 'verify'}:${dim.key}`
+    const proof = String(f.trigger || '').trim()
+      ? `
+Trigger: ${f.trigger}${f.wrongResult ? `\nWrong result: ${f.wrongResult}` : ''}${f.whyUnguarded ? `\nWhy nothing stops it: ${f.whyUnguarded}` : ''}
+Judge two points: (1) the cited code really behaves the way the finding claims; (2) the trigger can really occur and causes it, and no existing guard stops it. Set real=true only when both hold.`
+      : `
+Judge one point: the cited code really behaves the way the finding claims.`
+    const verdict = await runAgent(
       `You verify one finding from an adversarial code review of ${subject}. Try to REFUTE it: read the cited file and line in the actual code, and default real=false if you cannot confirm it there. Do not re-rate its severity. When it is real, set fixSize: trivial (a local change of a line or two), small (within one function or file) or large (several files, or a design change).${stage === 'Fix' ? ' A fix for it has just been applied: judge the code as it stands now.' : ''}
 Finding (${dim.key}): "${f.title}" in ${f.file || '?'}${f.line ? ':' + f.line : ''}
-${f.description || ''}${f.convention ? `\nConvention: ${f.convention}` : ''}${stage === 'Fix' ? '' : excerptBlock(f)}
-Lens: ${lens} — ${VERIFY_LENSES[lens]}`,
-      { label: `${stage === 'Fix' ? 'reverify' : 'verify'}:${dim.key}`, phase: stage, schema: REVIEW_VERDICT_SCHEMA, ...models.verify }
+${f.description || ''}${f.convention ? `\nConvention: ${f.convention}` : ''}${stage === 'Fix' ? '' : excerptBlock(f)}${proof}`,
+      { label, phase: stage, schema: REVIEW_VERDICT_SCHEMA, ...models.verify }
     )
-  return async function verifyFinding(f, dim, stage = 'Review') {
-    const single = dim.key === 'design' && f.severity === 'minor'
-    const first = single
-      ? [await vote(f, dim, 'correctness', stage)]
-      : await parallel([() => vote(f, dim, 'correctness', stage), () => vote(f, dim, 'reproducibility', stage)])
-    const votes = first.filter(Boolean)
-    const label = stage === 'Fix' ? 'reverify' : 'verify'
-    if (!votes.length) {
-      log(`${label}:${dim.key} unavailable for "${f.title}"`)
+    if (!verdict || typeof verdict.real !== 'boolean') {
+      log(`${label} unavailable for "${f.title}"`)
       return { confirmed: false, refuted: false, unverified: true, reasons: [] }
     }
-    if (!single && (votes.length === 1 || votes[0].real !== votes[1].real)) {
-      const tie = await vote(f, dim, 'severity', stage)
-      if (tie) votes.push(tie)
-    }
-    const tally = tallyVotes(votes, single ? 1 : 2)
-    // A fix counts only when the votes refute the finding; missing or undecided votes leave it open.
-    if (!tally.confirmed && !tally.refuted) {
-      if (stage === 'Fix') log(`${label}:${dim.key} unavailable for "${f.title}"`)
-      else return { ...tally, unverified: true }
-    }
-    return tally
+    if (!verdict.real) return { confirmed: false, refuted: true, reasons: [] }
+    return { confirmed: true, refuted: false, reasons: [verdict.reason].filter(Boolean), fixSize: ['trivial', 'large'].includes(verdict.fixSize) ? verdict.fixSize : 'small' }
   }
 }
 
@@ -4731,7 +4902,7 @@ ${reviewDiffLines(riskScope.map((x) => x.repo), bases, changed, (r) => (riskScop
 Risk files:
 ${riskScope.map((x) => `- ${x.repo.path}: ${x.files.join(', ')}`).join('\n')}
 ${securityReviewText(riskScope.map((x) => x.repo))}
-Report concrete findings only, with file and line. ${EXCERPT_RULE}`,
+Report concrete findings only, with file and line. ${PROOF_RULE} ${EXCERPT_RULE}`,
     { label: 'review:security-deep', phase, schema: FINDINGS_SCHEMA, agentType: DEEP_SECURITY_AGENT, ...models.review }
   )
   if (!deep) {
@@ -4739,7 +4910,7 @@ Report concrete findings only, with file and line. ${EXCERPT_RULE}`,
     return { unavailable: true, reviewed: [] }
   }
   const secDim = { key: 'security' }
-  const { kept, skipped } = capFindings(deep.findings || [], maxFindings)
+  const { kept, skipped } = capFindings(lowerUnproven(deep.findings || []), maxFindings)
   const checked = await parallel(kept.map((f) => () => verify(f, secDim, phase).then((v) => ({ ...f, dimension: 'security', deepPass: true, ...v }))))
   const reviewed = [...checked, ...capSkipped(skipped, 'security', { deepPass: true })]
   return { unavailable: false, reviewed }
@@ -4747,7 +4918,7 @@ Report concrete findings only, with file and line. ${EXCERPT_RULE}`,
 
 /**
  * Reviews the diff of a run on correctness and security: each dimension on its reviewer, a second security
- * pass when the diff touches a risk area, and every finding through the two-vote verify.
+ * pass when the diff touches a risk area, and every finding through one check.
  * A dimension whose reviewer returned nothing is `unavailable`, never clean. A finding no verifier answered for
  * is `unverified` and stays open.
  * @param {object} o
@@ -4763,7 +4934,7 @@ Report concrete findings only, with file and line. ${EXCERPT_RULE}`,
  * @param {string} [o.context]  one extra line for every reviewer prompt, e.g. the changed files
  * @param {(dim: { key: string }) => object} [o.schemaFor]  the reply schema of a dimension (FINDINGS_SCHEMA by default)
  * @param {(review: object, dim: { key: string }) => object[]} [o.findingsOf]  the findings to verify from a dimension's reply (all of its findings by default); the place for per-dimension verdict handling and filters
- * @returns {Promise<{ confirmed: object[], unverified: object[], unavailable: string[], securityReview: { ran: boolean, deep: 'ran'|'skipped'|'unavailable', findings: number }, noChanges: boolean, deep: { files: number, unavailable: boolean, blocking: number } }>}
+ * @returns {Promise<{ confirmed: object[], unverified: object[], lowered: object[], unavailable: string[], securityReview: { ran: boolean, deep: 'ran'|'skipped'|'unavailable', findings: number }, noChanges: boolean, deep: { files: number, unavailable: boolean, blocking: number } }>}
  */
 async function reviewDiff({ subject, repos, bases, changed, models, phase = 'Review', dims = SHARED_REVIEW_DIMENSIONS, verify = makeFindingVerifier({ subject, models }), context = '', schemaFor = () => FINDINGS_SCHEMA, findingsOf = (review) => review.findings || [], maxFindings = REVIEW_CAP.maxFindings }) {
   const unavailable = []
@@ -4775,7 +4946,7 @@ async function reviewDiff({ subject, repos, bases, changed, models, phase = 'Rev
       `Adversarially review the changes for ${subject}.
 Read the changes from git, per repo:
 ${reviewDiffLines(repos, bases, changed)}${context ? `\n${context}` : ''}
-Question every pattern — do not assume correctness. Report concrete findings only, with file and line where possible. ${EXCERPT_RULE}
+Question every pattern — do not assume correctness. Report concrete findings only, with file and line where possible. ${PROOF_RULE} ${EXCERPT_RULE}
 Review dimension: ${dim.key}. Look specifically for: ${dim.prompt}.${dim.key === 'security' ? `\n${securityReviewText(repos)}` : ''}`,
       { label: `review:${dim.key}`, phase, schema: schemaFor(dim), ...(dim.key === 'security' ? { agentType: SECURITY_AGENT } : {}), ...models.review }
     )
@@ -4784,7 +4955,7 @@ Review dimension: ${dim.key}. Look specifically for: ${dim.prompt}.${dim.key ===
       log(`review:${dim.key} unavailable`)
       return []
     }
-    const { kept, skipped } = capFindings(findingsOf(review, dim), maxFindings)
+    const { kept, skipped } = capFindings(lowerUnproven(findingsOf(review, dim)), maxFindings)
     const checked = await parallel(kept.map((f) => () => verify(f, dim, phase).then((v) => ({ ...f, dimension: dim.key, ...v }))))
     return [...checked, ...capSkipped(skipped, dim.key)]
   }))
@@ -4795,6 +4966,7 @@ Review dimension: ${dim.key}. Look specifically for: ${dim.prompt}.${dim.key ===
   return {
     confirmed,
     unverified,
+    lowered: loweredList(all),
     unavailable,
     securityReview: securityReviewResult({
       ran: !unavailable.includes('security'),
@@ -5004,6 +5176,20 @@ function securitySkillsFor(stack) {
 function riskPathsFor(stack) {
   const s = extrasFor(stack).security
   return NEUTRAL_RISK_PATHS.concat(s && Array.isArray(s.riskPaths) ? s.riskPaths : [])
+}
+
+/**
+ * The changed files that can alter what a user sees, by the stack's own uiPaths; a stack that declares none,
+ * or an untrusted one, uses the patterns of the `other` stack. The stack's test files never count.
+ * @param {string} stack Stack key.
+ * @param {string[]} files repo-relative paths
+ * @returns {string[]}
+ */
+function uiFilesOf(stack, files) {
+  const extras = extrasFor(stack)
+  const ui = testPathMatchers(extras.uiPaths || STACK_EXTRAS.other.uiPaths)
+  const tests = testPathMatchers((extras.testIntegrity || {}).testPaths)
+  return (files || []).filter((f) => ui.some((re) => re.test(f)) && !tests.some((re) => re.test(f)))
 }
 
 // --- doc impact: begin ---

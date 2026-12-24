@@ -56,7 +56,7 @@ the spec belongs in `web/`, since the change starts and ends there. Neither `/sd
 ```
 
 `write-spec` sizes the work before investigating
-([write-spec Step 1](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). Its investigation is
+([write-spec Step 1](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/write-spec/SKILL.md)). Its investigation is
 what makes the size small. Everything the page needs is already shipped:
 
 ```text
@@ -253,7 +253,7 @@ Workflow({
   a two-task web change doesn't need the second rounds.
 
 The phases are the same as for an M spec
-([ship-feature reference](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md)). They
+([ship-feature reference](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md)). They
 are just shorter:
 
 ```text
@@ -267,12 +267,12 @@ are just shorter:
   Gates        web: npm run lint ✓  npx tsc --noEmit ✓  npx next build ✓  npx vitest run ✓ (3 passed)  npm audit ✓
                api: pint --test ✓  phpstan ✓  php artisan test ✓  composer audit ✓  (no changes)
   Converge     round 1: AC-1..AC-3 and MNC-1..MNC-2 covered — no gaps
-  Visual       /companies/acme-robotics at 375/768/1440: layout, contrast OK
   Review       5 dimensions (deep security pass skipped: no risk area touched),
-               1 candidate finding → refuted 2/2 (see below)
+               1 candidate finding → refuted (see below)
   Fix          stopped (clean) after 0 round(s); fixed none; remaining none
   Acceptance   job detail → company name → /companies/acme-robotics ✓
                /companies/no-such-company → not-found page, HTTP 404, noindex ✓
+               /companies/acme-robotics on desktop and mobile: layout, contrast OK ✓
                MNC-1: `git -C api diff --stat main` → (empty) ✓
                MNC-2: /jobs and /jobs?remote=1 render as before ✓
   Docs         no existing doc covers company pages — skipped
@@ -288,7 +288,7 @@ page:
   (simulated)
   Candidate: "Promise.all rejects when listCompanyReviews throws for an unknown slug, so AC-2
   would show the error boundary instead of not-found."
-  Refuted 2/2: loadReviewSummary() catches ApiError with status 404 and returns null;
+  Refuted: loadReviewSummary() catches ApiError with status 404 and returns null;
   getCompany() returns null on 404; notFound() runs before any render, and a malformed slug is stopped by SLUG_PATTERN first. Verified against
   app/companies/[slug]/page.tsx:34-60 and manual-test.md#step-2.
 ```
@@ -305,7 +305,7 @@ git -C api diff --stat main
 Two honest notes about running ship-feature on an S spec:
 
 - **It is still the full pipeline.** Even with `profile: "quick"`, an S spec skips no phase:
-  Converge, Visual, the review panel with its verifier votes, Fix and Acceptance all run. For a
+  Converge, the review panel with a check of each finding, Fix and Acceptance all run. For a
   two-task web change that is still a lot of background agents.
   Two cheaper options from earlier chapters work just as well here: "Approve only" followed by
   a session started inside `web/` (`cd web && CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 claude --add-dir ../api`)
@@ -438,7 +438,7 @@ request text. The reason is that the web repo has no component test environment:
 tests. Moving it to `lib/format-salary.ts` with a Vitest case would be the stricter alternative;
 chapter 10's QA plan lists the missing coverage.
 
-The `trivial` signal in [/sdd Step 2](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/SKILL.md) is "≤ ~3 files,
+The `trivial` signal in [/sdd Step 2](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/sdd/SKILL.md) is "≤ ~3 files,
 no design choice, no behavior contract at risk", the same threshold as `write-spec`'s
 **XS**: "≤ ~3 files, one obvious change … **No spec.** Recommend `/simple-task`". Had Alex
 routed it as a feature, `write-spec` would have sized it XS and sent it back to this route.

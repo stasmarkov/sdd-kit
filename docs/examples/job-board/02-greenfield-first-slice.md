@@ -94,7 +94,7 @@ Alex approves.
 
 Before any `Workflow` call, `/sdd` shows the exact call and warns that it runs many agents in
 the background. It found `product-brief.md` in the session folder, so it passes it as `brief`
-([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/SKILL.md), Step 4c):
+([sdd SKILL.md](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/sdd/SKILL.md), Step 4c):
 
 ```js
 Workflow({ name: "sdd-kit:greenfield-build", args: {
@@ -291,7 +291,7 @@ reports the mismatch.
 
 Two reviewers, correctness and security, read the slice diff against the scaffold checkpoint.
 The slice adds controllers and routes, so a deep security pass reads those risk areas as well.
-Every finding gets two verifier votes that try to refute it, and a confirmed critical or major
+Every finding gets one check that tries to refute it, and a confirmed critical or major
 finding keeps the run from `SHIP-SLICE`.
 
 ```

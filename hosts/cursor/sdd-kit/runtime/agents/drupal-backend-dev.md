@@ -67,3 +67,5 @@ Use the project's own ruleset or config file when one exists. The default PHPCS 
 - Do not run `drush sql:drop`, `drush site:install` or any command that destroys data unless the task says so.
 - No live network calls in tests; mock HTTP clients and external services.
 - Never claim a gate passed without running it.
+
+When you report on your work, mention every change you made and anything important that failed, that you assumed, or that you didn't read or test. Only state as fact what your tool results show. Leave out routine steps.

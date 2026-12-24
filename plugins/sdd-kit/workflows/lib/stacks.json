@@ -50,6 +50,17 @@
         "routes/",
         "database/"
       ],
+      "uiPaths": [
+        "\\.blade\\.php$",
+        "(^|/)resources/(views|css|sass|scss|less|js|ts|lang|images|svg|fonts)/",
+        "(^|/)lang/",
+        "(^|/)(Filament|Livewire|Nova)/",
+        "(^|/)app/View/",
+        "\\.([jt]sx|vue|svelte|html?)$",
+        "\\.(css|s[ac]ss|less|styl|pcss)$",
+        "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$",
+        "(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$"
+      ],
       "explore": [
         {
           "what": "Routes",
@@ -352,6 +363,16 @@
         "docroot/themes/custom/",
         "modules/"
       ],
+      "uiPaths": [
+        "\\.(twig|theme|module|html?|js)$",
+        "(^|/)(themes|templates|components|css)/",
+        "\\.(libraries|breakpoints|layouts)\\.yml$",
+        "(^|/)src/(Form|Element|Controller|Hook)/",
+        "(^|/)src/Plugin/(Block|Field|Layout|Filter|views|Menu)/",
+        "(^|/)(core\\.entity_(view|form)_display|views\\.view|block\\.block|image\\.style|responsive_image\\.styles|system\\.(theme|menu))\\.",
+        "\\.(css|s[ac]ss|less|styl|pcss)$",
+        "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$"
+      ],
       "explore": [
         {
           "what": "Routes",
@@ -566,6 +587,15 @@
         "components/",
         "lib/"
       ],
+      "uiPaths": [
+        "\\.([jt]sx|mdx|html?)$",
+        "\\.(css|s[ac]ss|less|styl|pcss)$",
+        "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$",
+        "(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)",
+        "(^|/)(messages|locales?|i18n)/",
+        "(^|/)public/",
+        "(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$"
+      ],
       "explore": [
         {
           "what": "Routes and pages",
@@ -779,6 +809,17 @@
         "composables/",
         "server/"
       ],
+      "uiPaths": [
+        "\\.(vue|[jt]sx|mdx|html?)$",
+        "(^|/)content/.*\\.md$",
+        "\\.(css|s[ac]ss|less|styl|pcss)$",
+        "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$",
+        "(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)",
+        "(^|/)(messages|locales?|i18n)/",
+        "(^|/)public/",
+        "(^|/)(app|nuxt)\\.config\\.[jt]s$",
+        "(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$"
+      ],
       "docImpact": {
         "endpoint": [
           "(^|/)server/(api|routes)/",
@@ -907,6 +948,13 @@
       "sourceDirs": [
         "Sources/"
       ],
+      "uiPaths": [
+        "^(?!(.*/)?Package\\.swift$)(?!.*(Client|Service|Repository|Store|Model|DTO|Error|Endpoint|Request|Response)\\.swift$)(?!(.*/)?(Networking|Network|Persistence|Services|Models)/).*\\.swift$",
+        "ViewModel\\.swift$",
+        "\\.(xib|storyboard|strings|stringsdict|xcstrings)$",
+        "\\.xcassets/",
+        "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$"
+      ],
       "testIntegrity": {
         "testPaths": [
           "Tests?/"
@@ -991,6 +1039,15 @@
       ],
       "sourceDirs": [
         "src/"
+      ],
+      "uiPaths": [
+        "\\.[jt]sx$",
+        "(^|/)src/ui/",
+        "\\.(css|s[ac]ss|less|styl|pcss)$",
+        "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$",
+        "(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)",
+        "(^|/)(messages|locales?|i18n)/",
+        "(^|/)app\\.(json|config\\.[jt]s)$"
       ],
       "explore": [
         {

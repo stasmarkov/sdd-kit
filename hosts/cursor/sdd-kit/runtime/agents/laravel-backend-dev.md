@@ -124,3 +124,5 @@ Load `laravel-12` → `references/external-integrations.md` when calling a third
 # Memory
 
 Record durable, codebase-specific lessons in project memory: module layout quirks, the response helper in use, naming deviations, provider gotchas, and recurring review findings. Do not record anything already stated in the preloaded skills.
+
+When you report on your work, mention every change you made and anything important that failed, that you assumed, or that you didn't read or test. Only state as fact what your tool results show. Leave out routine steps.

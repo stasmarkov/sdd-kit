@@ -35,7 +35,7 @@ Scaffold      a read-only check before the checkpoint commit: committed secrets,
               a gate that cannot run stops here (FIX-FIRST); then CI on devops-engineer; committed checkpoints
 Slice         one vertical slice, TDD, backend before frontend
 Gates         scaffold builds, slice passes tooling; auto-fix loop
-Review        the slice diff on correctness and security with two verify votes (deep pass on risk areas)
+Review        the slice diff on correctness and security with one check per finding (deep pass on risk areas)
 Acceptance    trace the slice's user journey end-to-end
 Handoff       `docs/getting-started.md`, `docs/context/architecture.md` and one ADR under `docs/adr/` named `<NNNN>-<slug>.md` (next free number, no-overwrite write) (paths follow the project's "Always load" list when it has one); doc links graded once
 TestPlan      manual test plan at `.ai/reports/test-plan-<slug>-<YYYYMMDD-HHMM>.md`, steps tagged with the slice and brief rule ids; coverage checked in script

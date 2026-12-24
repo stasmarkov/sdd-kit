@@ -53,6 +53,15 @@
   "sourceDirs": [
     "src/"
   ],
+  "uiPaths": [
+    "\\.[jt]sx$",
+    "(^|/)src/ui/",
+    "\\.(css|s[ac]ss|less|styl|pcss)$",
+    "\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$",
+    "(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)",
+    "(^|/)(messages|locales?|i18n)/",
+    "(^|/)app\\.(json|config\\.[jt]s)$"
+  ],
   "explore": [
     {
       "what": "Routes and screens",

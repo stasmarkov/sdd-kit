@@ -26,16 +26,16 @@ abridged and marked *simulated*, because your run will word things differently.
 
 - ADR-0001 is `Accepted` in `api/docs/adr/0001-spa-auth.md`, and INV-05 and BR-04 are in context
   ([chapter 03](03-decision-spa-auth-adr.md)).
-- Both dev servers are running, because the Visual phase drives a real browser:
+- Both dev servers are running, because the Acceptance phase drives a real browser:
 
   ```bash
   cd ~/work/hireboard/api && php artisan migrate:fresh --seed && php artisan serve --port=8000
   cd ~/work/hireboard/web && npm run dev            # second terminal
   ```
 
-- The Visual phase drives the browser through the Playwright MCP server first, with the Claude in Chrome
-  extension as the fallback. When neither is available, Visual logs "not run" and the rest of the
-  pipeline continues.
+- Acceptance drives the browser through the Playwright MCP server first, with the Claude in Chrome
+  extension as the fallback. When neither is available, the browser checks are reported as "not run"
+  and the rest of the pipeline continues.
 
 ## Step 1 — Branch both repos before anything else
 
@@ -388,18 +388,18 @@ where the session started. [Chapter 03](03-decision-spa-auth-adr.md) started ins
 `"."` and `"../web"`.
 
 The arguments are documented in
-[references/ship-feature.md](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md). The
+[references/ship-feature.md](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md). The
 `ticket` arg only names the folder in free-text `feature` mode. In spec mode it is ignored, which is
 harmless. The key still shows up in the report because it is part of the spec id
 `spec-HIRE-3-accounts-and-roles`.
 
 ### What the phases did
 
-`src/workflows/ship-feature.js` declares 17 phases. In spec mode, **Investigate** and **Clarify**
+`src/workflows/ship-feature.js` declares 16 phases. In spec mode, **Investigate** and **Clarify**
 are skipped because the spec already holds the investigation and passed its clarity gate, and
 **Rules** runs only when the spec's frontmatter lists `brs`, which HIRE-3's doesn't. Each phase is
-pinned to a model tier: deep for Spec, Converge, Visual, Review and Acceptance; standard for Detect,
-Build, Gates, the review verification votes, Fix, Docs, TestPlan and Report; light for Prepare and
+pinned to a model tier: deep for Spec, Converge, Review and Acceptance; standard for Detect,
+Build, Gates, the review's finding checks, Fix, Docs, TestPlan and Report; light for Prepare and
 Close ([docs/effort-guidelines.md](../../reference/effort-guidelines.md)). The log lines use the workflow's own
 formats.
 
@@ -417,9 +417,9 @@ Gates round 1: fixing 1 failing gate(s)
 Converge round 1: 1 gap task(s) appended — rebuilding
 Build: 6/6 task(s) implemented
 Converge round 2: no code gaps — implementation matches the spec.
-Visual: 2 finding(s)
 Review: 0 confirmed finding(s)
 Fix: stopped (clean) after 0 round(s); fixed none; remaining none
+Visual: 2 finding(s)
 Acceptance: RESOLVED
 Docs: 1 updated, 0 new
 TestPlan: 7 step(s) → api/.ai/specs/spec-HIRE-3-accounts-and-roles/manual-test.md
@@ -464,36 +464,23 @@ not for coverage, so the missing `Covers:` line got past it. Converge exists to 
 kind of gap. It runs at most 2 rounds, and anything still missing after that is left in `tasks.md`
 for a human and blocks `SHIP`.
 
-**Visual.** The phase runs only when UI files (`.tsx`, `.css`, ...) changed, which they did in `web/`.
-Playwright opens `/login` and `/register` at about 375, 768 and 1440 px and checks layout and
-contrast. *Simulated:*
-
-```
-- minor: /register at 375px — the two role radios wrap onto separate lines with no gap; readable.
-- minor: /login — the focus outline on the inputs is the browser default and faint on the white card.
-```
-
-Neither finding blocks.
-
 **Review.** Five dimensions (correctness, security, performance, design and tests) each review the
 change. A business-rules dimension joins only when the spec's frontmatter lists `brs`. The change
 touches controllers, routes and `middleware.ts`, so a deep security pass reads those risk areas as
-well. Every finding then gets two verifier votes, one through a correctness lens and one through
-reproducibility, each trying to refute it. Two "real" votes confirm a finding and two "not real"
-votes refute it; a third vote, on severity, runs only when the two disagree or one doesn't come
-back. *Simulated summary:*
+well. Every finding then gets one check, which tries to refute it: the code must behave as claimed and
+the stated trigger must cause it. A finding whose check doesn't come back stays unverified. *Simulated summary:*
 
-| Dimension | Finding raised | Votes real | Result |
-|-----------|----------------|-----------:|--------|
-| security | `next` on `/login` allows an open redirect | 0/2 | refuted: `safeNext()` resolves `next` against a fixed internal origin with the URL parser and falls back to `/dashboard` unless the origin is unchanged |
-| security | token returned in the register/login JSON body | 0/2 | refuted: only the Next.js server receives it (ADR-0001); the browser never calls `:8000` |
-| correctness | employer registration can leave a user without a company | 0/2 | refuted: `AuthService::register` wraps both inserts in `DB::transaction` |
-| performance | login looks users up by email without an index | 0/2 | refuted: `users.email` has a unique index |
-| design | register and login share one rate-limit bucket (`throttle:6,1` keys by domain + IP), so 6 failed registrations also block login for a minute | 0/2 | refuted: matches AC-9 as approved ("both routes deliberately share one bucket") |
+| Dimension | Finding raised | Result |
+|-----------|----------------|--------|
+| security | `next` on `/login` allows an open redirect | refuted: `safeNext()` resolves `next` against a fixed internal origin with the URL parser and falls back to `/dashboard` unless the origin is unchanged |
+| security | token returned in the register/login JSON body | refuted: only the Next.js server receives it (ADR-0001); the browser never calls `:8000` |
+| correctness | employer registration can leave a user without a company | refuted: `AuthService::register` wraps both inserts in `DB::transaction` |
+| performance | login looks users up by email without an index | refuted: `users.email` has a unique index |
+| design | register and login share one rate-limit bucket (`throttle:6,1` keys by domain + IP), so 6 failed registrations also block login for a minute | refuted: matches AC-9 as approved ("both routes deliberately share one bucket") |
 
 An open critical finding skips the Docs phase, and a critical or major one, confirmed and unfixed or
 never verified, blocks `SHIP`. Nothing was confirmed here. The shared
-bucket was a decision Maya approved in AC-9, so the verifiers refute it as a defect. A separate named
+bucket was a decision Maya approved in AC-9, so the check refutes it as a defect. A separate named
 limiter can come later if support ever sees complaints.
 
 **Acceptance.** This phase walks the original scenario hop by hop against the code, instead of
@@ -510,6 +497,17 @@ trusting the green tests. It adds one step per AC and per MNC. *Simulated, abrid
 ✓ MNC-2 /jobs: not in the middleware matcher; renders for guests
 resolved = true
 ```
+
+The same walk does the visual checks, because UI files (`.tsx`, `.css`, ...) changed in `web/`: it
+looks at `/login` and `/register` at desktop and mobile widths, in light and dark, and checks layout
+and contrast. *Simulated:*
+
+```
+- minor: /register at 375px — the two role radios wrap onto separate lines with no gap; readable.
+- minor: /login — the focus outline on the inputs is the browser default and faint on the white card.
+```
+
+Neither finding blocks.
 
 The cookie flags were checked in code. Checking them in a real browser, by confirming HttpOnly in
 DevTools, is a human job, so TestPlan turns it into a manual step.
@@ -536,7 +534,7 @@ Recommendation: SHIP
 Tasks: 6/6 (1 added by converge round 1). Remaining gaps: none.
 Gates: api pint ✓ phpstan ✓ pest ✓ (10 new tests in tests/Feature/Auth) composer audit ✓
        · web lint ✓ tsc ✓ next build ✓ vitest ✓ npm audit ✓ · contract-sync ✓
-Visual: 2 minor. Review: 0 confirmed.
+Review: 0 confirmed. Visual: 2 minor.
 Acceptance: RESOLVED (journey + 11 AC + 2 MNC).
 Docs: api/docs/api/api-contracts.md (Auth section).
 Manual test plan: api/.ai/specs/spec-HIRE-3-accounts-and-roles/manual-test.md — run steps 1-7

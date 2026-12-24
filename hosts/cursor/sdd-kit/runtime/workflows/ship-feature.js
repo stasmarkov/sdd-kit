@@ -1,6 +1,6 @@
 export const meta = {
   name: 'ship-feature',
-  description: 'Detect stack → investigate → spec → build → quality gates → converge (spec vs code) → visual → adversarial review → docs, for a single feature across one or more repos',
+  description: 'Detect stack → investigate → spec → build → quality gates → converge (spec vs code) → adversarial review → browser walk → docs, for a single feature across one or more repos',
   whenToUse: 'When a feature is well-scoped enough to implement end-to-end. Auto-detects the stack from the stack manifests and supports split backend+frontend repos. Pass {profile:"quick"} for one Converge round, one Fix round, maxFindings 4 and maxAgents 60; {maxAgents, maxFindings} set the per-run agent cap and the findings kept per review dimension. Pass {spec:"<ref>"} to execute an approved spec (folder name, legacy number, ticket key, or timestamp id); pass {repos:{backend,frontend}} for a polyrepo project. When the frontend stack declares e2e and its config exists, browser acceptance leaves an E2E regression test traced to the acceptance criteria ({e2e:false} skips it); with split repos and contract-sync installed, API drift is a gate. Saves its report to .ai/reports/ for /open-pr --report.',
   phases: [
     { title: 'Detect', detail: 'Identify stack(s) and repo layout', model: 'sonnet' },
@@ -9,13 +9,13 @@ export const meta = {
     { title: 'Rules', detail: 'Load the business rules the spec cites, read-only', model: 'sonnet' },
     { title: 'Clarify', detail: 'Fresh-context clarity gate on an inline spec; unanswered questions keep it draft', model: 'opus' },
     { title: 'Prepare', detail: 'Leave a protected branch for a feature branch per repo and mark an approved spec in progress', model: 'haiku' },
+    { title: 'Visual', detail: 'Only when a task changes the look and has no design: save pictures of the affected pages before the build', model: 'haiku' },
     { title: 'Build', detail: 'Implement each task with the right specialist, tick progress', model: 'sonnet' },
     { title: 'Gates', detail: 'Run the detected quality tooling per repo, auto-fix until green', model: 'sonnet' },
     { title: 'Converge', detail: 'Audit code vs spec/tasks, append gap tasks, rebuild (max 2 rounds)', model: 'opus' },
-    { title: 'Visual', detail: 'Playwright MCP visual tests: theming, UI, UX, responsive, a11y contrast', model: 'opus' },
-    { title: 'Review', detail: 'Adversarial panel: dimensions x 2-vote verify', model: 'opus' },
-    { title: 'Fix', detail: 'Fix confirmed findings, re-run gates, re-verify the fixed ones (max 2 rounds)', model: 'sonnet' },
-    { title: 'Acceptance', detail: 'Trace the reported scenario end-to-end; confirm the original problem resolves; write the E2E regression test', model: 'opus' },
+    { title: 'Review', detail: 'Adversarial panel: dimensions, one check per finding', model: 'opus' },
+    { title: 'Fix', detail: 'Fix confirmed findings, re-run gates, re-check the critical and major ones (max 2 rounds)', model: 'sonnet' },
+    { title: 'Acceptance', detail: 'One browser walk: trace the reported scenario end-to-end, with the visual checks and the comparison with a design or the earlier look when UI files changed; write the E2E regression test', model: 'opus' },
     { title: 'Docs', detail: 'Update affected docs to reflect shipped behavior', model: 'opus' },
     { title: 'TestPlan', detail: 'Write copy-paste manual QA steps for a human to verify', model: 'sonnet' },
     { title: 'Close', detail: 'Set the spec done and the backlog slice shipped when the run is shippable, fill the Traceability cells', model: 'haiku' },
@@ -29,7 +29,7 @@ export const meta = {
 // `stack` enum, the specialist-agent map, the Detect-phase catalog and the
 // debug scan all derive from STACKS. A project never gets a
 // specialist for a stack it does not use, because the agent is looked up per detected stack.
-const STACK_SCHEMA = {"oneOf":[{"type":"object","required":["name","order","role","detect","agent","conventions","gates","debugPatterns","acceptance"],"additionalProperties":false,"properties":{"$schema":{"type":"string"},"name":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"},"order":{"type":"integer"},"role":{"type":"string","enum":["backend","frontend","fullstack","mobile"]},"detect":{"type":"string"},"agent":{"type":"object","required":["name"],"additionalProperties":false,"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"},"plugin":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"}}},"conventions":{"type":"array","items":{"type":"string"}},"gates":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"},"skipWhenScaffolded":{"type":"boolean","enum":[true]},"kind":{"type":"string","enum":["format","lint","types","test","e2e","build","security","other"]},"unless":{"type":"array","items":{"type":"string"}},"requires":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"}}]}}]},"lintFix":{"type":"object","required":["flag","fallback"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-[A-Za-z0-9=_-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}},"scriptFallback":{"type":"object","required":["dependency","manifest","minMajor","contains","fallback"],"additionalProperties":false,"properties":{"dependency":{"type":"string","pattern":"^[A-Za-z0-9@_./-]+$"},"manifest":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"},"minMajor":{"type":"integer"},"contains":{"type":"string","pattern":"^[A-Za-z0-9 _./:=-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}}}}},"debugPatterns":{"type":"array","items":{"type":"string"}},"acceptance":{"type":"string"},"notes":{"type":"string"},"devUrl":{"type":"string"},"visual":{"type":"string"},"buildGateGuard":{"type":"string"},"execWrapper":{"type":"object","required":["when","command"],"additionalProperties":false,"properties":{"when":{"type":"string","pattern":"^[A-Za-z0-9._][A-Za-z0-9._/-]*$"},"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"requiresRunning":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},{"type":"object","required":["command","jsonField","equals"],"additionalProperties":false,"properties":{"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"jsonField":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"},"equals":{"type":"string","pattern":"^[A-Za-z0-9._-]+$"},"devUrlFields":{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"}}}}]},"workdir":{"type":"object","required":["flag","root"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-{1,2}[A-Za-z][A-Za-z0-9-]*$"},"root":{"type":"string","pattern":"^(/(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+)+$"}}}}},"contractSync":{"type":"object","additionalProperties":false,"properties":{"routeListCommand":{"type":"string"},"consumer":{"type":"boolean","enum":[true]},"template":{"type":"string"}}},"skills":{"type":"object","additionalProperties":false,"properties":{"conventions":{"type":"array","items":{"type":"string"}},"testing":{"type":"array","items":{"type":"string"}},"scaffold":{"type":"array","items":{"type":"string"}}}},"packageManagers":{"type":"array","items":{"type":"object","required":["name","lockfiles","run"],"additionalProperties":false,"properties":{"name":{"type":"string"},"lockfiles":{"type":"array","items":{"type":"string"}},"run":{"type":"string"},"exec":{"type":"string"},"audit":{"type":"string"}}}},"scaffold":{"type":"object","additionalProperties":false,"properties":{"command":{"type":"string"},"tooling":{"type":"array","items":{"type":"string"}}}},"ci":{"type":"object","additionalProperties":false,"properties":{"services":{"type":"array","items":{"type":"string"}},"setup":{"type":"array","items":{"type":"string"}}}},"e2e":{"type":"object","required":["configGlob","run","convention"],"additionalProperties":false,"properties":{"configGlob":{"type":"string"},"run":{"type":"string"},"convention":{"type":"string"},"seed":{"type":"string"},"file":{"type":"string"}}},"migrations":{"type":"object","additionalProperties":false,"properties":{"status":{"type":"string"},"run":{"type":"string"},"fresh":{"type":"string"}}},"audit":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"}}}},"markers":{"type":"array","items":{"type":"string"}},"packages":{"type":"object","additionalProperties":false,"properties":{"composer":{"type":"array","items":{"type":"string"}},"npm":{"type":"array","items":{"type":"string"}}}},"e2eBackend":{"type":"object","required":["convention"],"additionalProperties":false,"properties":{"convention":{"type":"string"},"seed":{"type":"string"}}},"sourceDirs":{"type":"array","items":{"type":"string"}},"explore":{"type":"array","maxItems":15,"items":{"type":"object","required":["what","where"],"additionalProperties":false,"properties":{"what":{"type":"string","maxLength":120},"where":{"type":"string","maxLength":120}}}},"docImpact":{"type":"object","additionalProperties":false,"properties":{"endpoint":{"type":"array","items":{"type":"string"}},"schema":{"type":"array","items":{"type":"string"}},"business-rule":{"type":"array","items":{"type":"string"}},"config":{"type":"array","items":{"type":"string"}},"agent-instructions":{"type":"array","items":{"type":"string"}}}},"testIntegrity":{"type":"object","additionalProperties":false,"properties":{"testPaths":{"type":"array","items":{"type":"string"}},"skipMarkers":{"type":"array","items":{"type":"string"}}}},"security":{"type":"object","additionalProperties":false,"properties":{"skills":{"type":"array","items":{"type":"string"}},"riskPaths":{"type":"array","items":{"type":"string"}}}},"gateTemplates":{"type":"array","items":{"type":"object","required":["evidence","command"],"additionalProperties":false,"properties":{"evidence":{"type":"string"},"command":{"type":"string","pattern":"\\{script\\}"}}}},"devUrlHosts":{"type":"array","items":{"type":"string","pattern":"^[a-z0-9-]+(\\.[a-z0-9-]+)+$"}},"extends":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"}}},{"type":"array","items":{"type":"object","required":["name","order","role","detect","agent","conventions","gates","debugPatterns","acceptance"],"additionalProperties":false,"properties":{"$schema":{"type":"string"},"name":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"},"order":{"type":"integer"},"role":{"type":"string","enum":["backend","frontend","fullstack","mobile"]},"detect":{"type":"string"},"agent":{"type":"object","required":["name"],"additionalProperties":false,"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"},"plugin":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"}}},"conventions":{"type":"array","items":{"type":"string"}},"gates":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"},"skipWhenScaffolded":{"type":"boolean","enum":[true]},"kind":{"type":"string","enum":["format","lint","types","test","e2e","build","security","other"]},"unless":{"type":"array","items":{"type":"string"}},"requires":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"}}]}}]},"lintFix":{"type":"object","required":["flag","fallback"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-[A-Za-z0-9=_-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}},"scriptFallback":{"type":"object","required":["dependency","manifest","minMajor","contains","fallback"],"additionalProperties":false,"properties":{"dependency":{"type":"string","pattern":"^[A-Za-z0-9@_./-]+$"},"manifest":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"},"minMajor":{"type":"integer"},"contains":{"type":"string","pattern":"^[A-Za-z0-9 _./:=-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}}}}},"debugPatterns":{"type":"array","items":{"type":"string"}},"acceptance":{"type":"string"},"notes":{"type":"string"},"devUrl":{"type":"string"},"visual":{"type":"string"},"buildGateGuard":{"type":"string"},"execWrapper":{"type":"object","required":["when","command"],"additionalProperties":false,"properties":{"when":{"type":"string","pattern":"^[A-Za-z0-9._][A-Za-z0-9._/-]*$"},"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"requiresRunning":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},{"type":"object","required":["command","jsonField","equals"],"additionalProperties":false,"properties":{"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"jsonField":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"},"equals":{"type":"string","pattern":"^[A-Za-z0-9._-]+$"},"devUrlFields":{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"}}}}]},"workdir":{"type":"object","required":["flag","root"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-{1,2}[A-Za-z][A-Za-z0-9-]*$"},"root":{"type":"string","pattern":"^(/(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+)+$"}}}}},"contractSync":{"type":"object","additionalProperties":false,"properties":{"routeListCommand":{"type":"string"},"consumer":{"type":"boolean","enum":[true]},"template":{"type":"string"}}},"skills":{"type":"object","additionalProperties":false,"properties":{"conventions":{"type":"array","items":{"type":"string"}},"testing":{"type":"array","items":{"type":"string"}},"scaffold":{"type":"array","items":{"type":"string"}}}},"packageManagers":{"type":"array","items":{"type":"object","required":["name","lockfiles","run"],"additionalProperties":false,"properties":{"name":{"type":"string"},"lockfiles":{"type":"array","items":{"type":"string"}},"run":{"type":"string"},"exec":{"type":"string"},"audit":{"type":"string"}}}},"scaffold":{"type":"object","additionalProperties":false,"properties":{"command":{"type":"string"},"tooling":{"type":"array","items":{"type":"string"}}}},"ci":{"type":"object","additionalProperties":false,"properties":{"services":{"type":"array","items":{"type":"string"}},"setup":{"type":"array","items":{"type":"string"}}}},"e2e":{"type":"object","required":["configGlob","run","convention"],"additionalProperties":false,"properties":{"configGlob":{"type":"string"},"run":{"type":"string"},"convention":{"type":"string"},"seed":{"type":"string"},"file":{"type":"string"}}},"migrations":{"type":"object","additionalProperties":false,"properties":{"status":{"type":"string"},"run":{"type":"string"},"fresh":{"type":"string"}}},"audit":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"}}}},"markers":{"type":"array","items":{"type":"string"}},"packages":{"type":"object","additionalProperties":false,"properties":{"composer":{"type":"array","items":{"type":"string"}},"npm":{"type":"array","items":{"type":"string"}}}},"e2eBackend":{"type":"object","required":["convention"],"additionalProperties":false,"properties":{"convention":{"type":"string"},"seed":{"type":"string"}}},"sourceDirs":{"type":"array","items":{"type":"string"}},"explore":{"type":"array","maxItems":15,"items":{"type":"object","required":["what","where"],"additionalProperties":false,"properties":{"what":{"type":"string","maxLength":120},"where":{"type":"string","maxLength":120}}}},"docImpact":{"type":"object","additionalProperties":false,"properties":{"endpoint":{"type":"array","items":{"type":"string"}},"schema":{"type":"array","items":{"type":"string"}},"business-rule":{"type":"array","items":{"type":"string"}},"config":{"type":"array","items":{"type":"string"}},"agent-instructions":{"type":"array","items":{"type":"string"}}}},"testIntegrity":{"type":"object","additionalProperties":false,"properties":{"testPaths":{"type":"array","items":{"type":"string"}},"skipMarkers":{"type":"array","items":{"type":"string"}}}},"security":{"type":"object","additionalProperties":false,"properties":{"skills":{"type":"array","items":{"type":"string"}},"riskPaths":{"type":"array","items":{"type":"string"}}}},"gateTemplates":{"type":"array","items":{"type":"object","required":["evidence","command"],"additionalProperties":false,"properties":{"evidence":{"type":"string"},"command":{"type":"string","pattern":"\\{script\\}"}}}},"devUrlHosts":{"type":"array","items":{"type":"string","pattern":"^[a-z0-9-]+(\\.[a-z0-9-]+)+$"}},"extends":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"}}}}]}
+const STACK_SCHEMA = {"oneOf":[{"type":"object","required":["name","order","role","detect","agent","conventions","gates","debugPatterns","acceptance"],"additionalProperties":false,"properties":{"$schema":{"type":"string"},"name":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"},"order":{"type":"integer"},"role":{"type":"string","enum":["backend","frontend","fullstack","mobile"]},"detect":{"type":"string"},"agent":{"type":"object","required":["name"],"additionalProperties":false,"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"},"plugin":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"}}},"conventions":{"type":"array","items":{"type":"string"}},"gates":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"},"skipWhenScaffolded":{"type":"boolean","enum":[true]},"kind":{"type":"string","enum":["format","lint","types","test","e2e","build","security","other"]},"unless":{"type":"array","items":{"type":"string"}},"requires":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"}}]}}]},"lintFix":{"type":"object","required":["flag","fallback"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-[A-Za-z0-9=_-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}},"scriptFallback":{"type":"object","required":["dependency","manifest","minMajor","contains","fallback"],"additionalProperties":false,"properties":{"dependency":{"type":"string","pattern":"^[A-Za-z0-9@_./-]+$"},"manifest":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"},"minMajor":{"type":"integer"},"contains":{"type":"string","pattern":"^[A-Za-z0-9 _./:=-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}}}}},"debugPatterns":{"type":"array","items":{"type":"string"}},"acceptance":{"type":"string"},"notes":{"type":"string"},"devUrl":{"type":"string"},"visual":{"type":"string"},"buildGateGuard":{"type":"string"},"execWrapper":{"type":"object","required":["when","command"],"additionalProperties":false,"properties":{"when":{"type":"string","pattern":"^[A-Za-z0-9._][A-Za-z0-9._/-]*$"},"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"requiresRunning":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},{"type":"object","required":["command","jsonField","equals"],"additionalProperties":false,"properties":{"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"jsonField":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"},"equals":{"type":"string","pattern":"^[A-Za-z0-9._-]+$"},"devUrlFields":{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"}}}}]},"workdir":{"type":"object","required":["flag","root"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-{1,2}[A-Za-z][A-Za-z0-9-]*$"},"root":{"type":"string","pattern":"^(/(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+)+$"}}}}},"contractSync":{"type":"object","additionalProperties":false,"properties":{"routeListCommand":{"type":"string"},"consumer":{"type":"boolean","enum":[true]},"template":{"type":"string"}}},"skills":{"type":"object","additionalProperties":false,"properties":{"conventions":{"type":"array","items":{"type":"string"}},"testing":{"type":"array","items":{"type":"string"}},"scaffold":{"type":"array","items":{"type":"string"}}}},"packageManagers":{"type":"array","items":{"type":"object","required":["name","lockfiles","run"],"additionalProperties":false,"properties":{"name":{"type":"string"},"lockfiles":{"type":"array","items":{"type":"string"}},"run":{"type":"string"},"exec":{"type":"string"},"audit":{"type":"string"}}}},"scaffold":{"type":"object","additionalProperties":false,"properties":{"command":{"type":"string"},"tooling":{"type":"array","items":{"type":"string"}}}},"ci":{"type":"object","additionalProperties":false,"properties":{"services":{"type":"array","items":{"type":"string"}},"setup":{"type":"array","items":{"type":"string"}}}},"e2e":{"type":"object","required":["configGlob","run","convention"],"additionalProperties":false,"properties":{"configGlob":{"type":"string"},"run":{"type":"string"},"convention":{"type":"string"},"seed":{"type":"string"},"file":{"type":"string"}}},"migrations":{"type":"object","additionalProperties":false,"properties":{"status":{"type":"string"},"run":{"type":"string"},"fresh":{"type":"string"}}},"audit":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"}}}},"markers":{"type":"array","items":{"type":"string"}},"packages":{"type":"object","additionalProperties":false,"properties":{"composer":{"type":"array","items":{"type":"string"}},"npm":{"type":"array","items":{"type":"string"}}}},"e2eBackend":{"type":"object","required":["convention"],"additionalProperties":false,"properties":{"convention":{"type":"string"},"seed":{"type":"string"}}},"sourceDirs":{"type":"array","items":{"type":"string"}},"uiPaths":{"type":"array","items":{"type":"string"}},"explore":{"type":"array","maxItems":15,"items":{"type":"object","required":["what","where"],"additionalProperties":false,"properties":{"what":{"type":"string","maxLength":120},"where":{"type":"string","maxLength":120}}}},"docImpact":{"type":"object","additionalProperties":false,"properties":{"endpoint":{"type":"array","items":{"type":"string"}},"schema":{"type":"array","items":{"type":"string"}},"business-rule":{"type":"array","items":{"type":"string"}},"config":{"type":"array","items":{"type":"string"}},"agent-instructions":{"type":"array","items":{"type":"string"}}}},"testIntegrity":{"type":"object","additionalProperties":false,"properties":{"testPaths":{"type":"array","items":{"type":"string"}},"skipMarkers":{"type":"array","items":{"type":"string"}}}},"security":{"type":"object","additionalProperties":false,"properties":{"skills":{"type":"array","items":{"type":"string"}},"riskPaths":{"type":"array","items":{"type":"string"}}}},"gateTemplates":{"type":"array","items":{"type":"object","required":["evidence","command"],"additionalProperties":false,"properties":{"evidence":{"type":"string"},"command":{"type":"string","pattern":"\\{script\\}"}}}},"devUrlHosts":{"type":"array","items":{"type":"string","pattern":"^[a-z0-9-]+(\\.[a-z0-9-]+)+$"}},"extends":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"}}},{"type":"array","items":{"type":"object","required":["name","order","role","detect","agent","conventions","gates","debugPatterns","acceptance"],"additionalProperties":false,"properties":{"$schema":{"type":"string"},"name":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"},"order":{"type":"integer"},"role":{"type":"string","enum":["backend","frontend","fullstack","mobile"]},"detect":{"type":"string"},"agent":{"type":"object","required":["name"],"additionalProperties":false,"properties":{"name":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"},"plugin":{"type":"string","pattern":"^[a-z][a-z0-9-]*$"}}},"conventions":{"type":"array","items":{"type":"string"}},"gates":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"},"skipWhenScaffolded":{"type":"boolean","enum":[true]},"kind":{"type":"string","enum":["format","lint","types","test","e2e","build","security","other"]},"unless":{"type":"array","items":{"type":"string"}},"requires":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"},{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_./-]+$"}}]}}]},"lintFix":{"type":"object","required":["flag","fallback"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-[A-Za-z0-9=_-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}},"scriptFallback":{"type":"object","required":["dependency","manifest","minMajor","contains","fallback"],"additionalProperties":false,"properties":{"dependency":{"type":"string","pattern":"^[A-Za-z0-9@_./-]+$"},"manifest":{"type":"string","pattern":"^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$"},"minMajor":{"type":"integer"},"contains":{"type":"string","pattern":"^[A-Za-z0-9 _./:=-]+$"},"fallback":{"type":"string","pattern":"^[A-Za-z0-9 _<>./@:=-]+$"}}}}}},"debugPatterns":{"type":"array","items":{"type":"string"}},"acceptance":{"type":"string"},"notes":{"type":"string"},"devUrl":{"type":"string"},"visual":{"type":"string"},"buildGateGuard":{"type":"string"},"execWrapper":{"type":"object","required":["when","command"],"additionalProperties":false,"properties":{"when":{"type":"string","pattern":"^[A-Za-z0-9._][A-Za-z0-9._/-]*$"},"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"requiresRunning":{"oneOf":[{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},{"type":"object","required":["command","jsonField","equals"],"additionalProperties":false,"properties":{"command":{"type":"string","pattern":"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"},"jsonField":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"},"equals":{"type":"string","pattern":"^[A-Za-z0-9._-]+$"},"devUrlFields":{"type":"array","minItems":1,"items":{"type":"string","pattern":"^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"}}}}]},"workdir":{"type":"object","required":["flag","root"],"additionalProperties":false,"properties":{"flag":{"type":"string","pattern":"^-{1,2}[A-Za-z][A-Za-z0-9-]*$"},"root":{"type":"string","pattern":"^(/(?!\\.{1,2}(/|$))[A-Za-z0-9._-]+)+$"}}}}},"contractSync":{"type":"object","additionalProperties":false,"properties":{"routeListCommand":{"type":"string"},"consumer":{"type":"boolean","enum":[true]},"template":{"type":"string"}}},"skills":{"type":"object","additionalProperties":false,"properties":{"conventions":{"type":"array","items":{"type":"string"}},"testing":{"type":"array","items":{"type":"string"}},"scaffold":{"type":"array","items":{"type":"string"}}}},"packageManagers":{"type":"array","items":{"type":"object","required":["name","lockfiles","run"],"additionalProperties":false,"properties":{"name":{"type":"string"},"lockfiles":{"type":"array","items":{"type":"string"}},"run":{"type":"string"},"exec":{"type":"string"},"audit":{"type":"string"}}}},"scaffold":{"type":"object","additionalProperties":false,"properties":{"command":{"type":"string"},"tooling":{"type":"array","items":{"type":"string"}}}},"ci":{"type":"object","additionalProperties":false,"properties":{"services":{"type":"array","items":{"type":"string"}},"setup":{"type":"array","items":{"type":"string"}}}},"e2e":{"type":"object","required":["configGlob","run","convention"],"additionalProperties":false,"properties":{"configGlob":{"type":"string"},"run":{"type":"string"},"convention":{"type":"string"},"seed":{"type":"string"},"file":{"type":"string"}}},"migrations":{"type":"object","additionalProperties":false,"properties":{"status":{"type":"string"},"run":{"type":"string"},"fresh":{"type":"string"}}},"audit":{"type":"array","items":{"type":"object","required":["name","command"],"additionalProperties":false,"properties":{"name":{"type":"string"},"command":{"type":"string"}}}},"markers":{"type":"array","items":{"type":"string"}},"packages":{"type":"object","additionalProperties":false,"properties":{"composer":{"type":"array","items":{"type":"string"}},"npm":{"type":"array","items":{"type":"string"}}}},"e2eBackend":{"type":"object","required":["convention"],"additionalProperties":false,"properties":{"convention":{"type":"string"},"seed":{"type":"string"}}},"sourceDirs":{"type":"array","items":{"type":"string"}},"uiPaths":{"type":"array","items":{"type":"string"}},"explore":{"type":"array","maxItems":15,"items":{"type":"object","required":["what","where"],"additionalProperties":false,"properties":{"what":{"type":"string","maxLength":120},"where":{"type":"string","maxLength":120}}}},"docImpact":{"type":"object","additionalProperties":false,"properties":{"endpoint":{"type":"array","items":{"type":"string"}},"schema":{"type":"array","items":{"type":"string"}},"business-rule":{"type":"array","items":{"type":"string"}},"config":{"type":"array","items":{"type":"string"}},"agent-instructions":{"type":"array","items":{"type":"string"}}}},"testIntegrity":{"type":"object","additionalProperties":false,"properties":{"testPaths":{"type":"array","items":{"type":"string"}},"skipMarkers":{"type":"array","items":{"type":"string"}}}},"security":{"type":"object","additionalProperties":false,"properties":{"skills":{"type":"array","items":{"type":"string"}},"riskPaths":{"type":"array","items":{"type":"string"}}}},"gateTemplates":{"type":"array","items":{"type":"object","required":["evidence","command"],"additionalProperties":false,"properties":{"evidence":{"type":"string"},"command":{"type":"string","pattern":"\\{script\\}"}}}},"devUrlHosts":{"type":"array","items":{"type":"string","pattern":"^[a-z0-9-]+(\\.[a-z0-9-]+)+$"}},"extends":{"type":"string","pattern":"^[a-z][a-z0-9-]{1,31}$"}}}}]}
 const STACK_LIMITS = { maxString: 500, maxItems: 32, maxEntries: 8, maxRawLength: 65536 }
 const STACKS = {
   laravel: {
@@ -210,6 +210,7 @@ const STACK_EXTRAS = {
     ],
     markers: ['artisan'],
     sourceDirs: ['app/', 'routes/', 'database/'],
+    uiPaths: ['\\.blade\\.php$', '(^|/)resources/(views|css|sass|scss|less|js|ts|lang|images|svg|fonts)/', '(^|/)lang/', '(^|/)(Filament|Livewire|Nova)/', '(^|/)app/View/', '\\.([jt]sx|vue|svelte|html?)$', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$'],
     explore: [
       { what: 'Routes', where: 'routes/api.php, routes/web.php' },
       { what: 'Controllers', where: 'app/Http/Controllers/**/*.php' },
@@ -296,6 +297,7 @@ const STACK_EXTRAS = {
     markers: ['core/lib/Drupal.php', 'web/core/lib/Drupal.php', 'docroot/core/lib/Drupal.php'],
     packages: { composer: ['drupal/core', 'drupal/core-recommended'] },
     sourceDirs: ['web/modules/custom/', 'web/themes/custom/', 'docroot/modules/custom/', 'docroot/themes/custom/', 'modules/'],
+    uiPaths: ['\\.(twig|theme|module|html?|js)$', '(^|/)(themes|templates|components|css)/', '\\.(libraries|breakpoints|layouts)\\.yml$', '(^|/)src/(Form|Element|Controller|Hook)/', '(^|/)src/Plugin/(Block|Field|Layout|Filter|views|Menu)/', '(^|/)(core\\.entity_(view|form)_display|views\\.view|block\\.block|image\\.style|responsive_image\\.styles|system\\.(theme|menu))\\.', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$'],
     explore: [
       { what: 'Routes', where: '**/*.routing.yml' },
       { what: 'Controllers', where: '**/src/Controller/**/*.php' },
@@ -375,6 +377,7 @@ const STACK_EXTRAS = {
       { name: 'npm', lockfiles: ['package-lock.json'], run: 'npm', exec: 'npx' },
     ],
     sourceDirs: ['app/', 'src/', 'components/', 'lib/'],
+    uiPaths: ['\\.([jt]sx|mdx|html?)$', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)', '(^|/)(messages|locales?|i18n)/', '(^|/)public/', '(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$'],
     explore: [
       { what: 'Routes and pages', where: 'app/**/page.tsx, app/**/layout.tsx' },
       { what: 'Route handlers', where: 'app/**/route.ts' },
@@ -413,6 +416,7 @@ const STACK_EXTRAS = {
       { name: 'npm', lockfiles: ['package-lock.json'], run: 'npm', exec: 'npx' },
     ],
     sourceDirs: ['app/', 'src/', 'components/', 'pages/', 'composables/', 'server/'],
+    uiPaths: ['\\.(vue|[jt]sx|mdx|html?)$', '(^|/)content/.*\\.md$', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)', '(^|/)(messages|locales?|i18n)/', '(^|/)public/', '(^|/)(app|nuxt)\\.config\\.[jt]s$', '(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$'],
     docImpact: {
       endpoint: ['(^|/)server/(api|routes)/', '(^|/)openapi[^/]*\\.(ya?ml|json)$'],
       schema: ['(^|/)migrations?/', '\\.sql$'],
@@ -435,6 +439,7 @@ const STACK_EXTRAS = {
     },
     markers: ['*.xcodeproj', 'Package.swift'],
     sourceDirs: ['Sources/'],
+    uiPaths: ['^(?!(.*/)?Package\\.swift$)(?!.*(Client|Service|Repository|Store|Model|DTO|Error|Endpoint|Request|Response)\\.swift$)(?!(.*/)?(Networking|Network|Persistence|Services|Models)/).*\\.swift$', 'ViewModel\\.swift$', '\\.(xib|storyboard|strings|stringsdict|xcstrings)$', '\\.xcassets/', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$'],
     testIntegrity: { testPaths: ['Tests?/'], skipMarkers: ['XCTSkip(', 'XCTSkipIf(', 'XCTSkipUnless('] },
     security: {
       skills: ['api-security'],
@@ -464,6 +469,7 @@ const STACK_EXTRAS = {
       { name: 'npm', lockfiles: ['package-lock.json'], run: 'npm', exec: 'npx' },
     ],
     sourceDirs: ['src/'],
+    uiPaths: ['\\.[jt]sx$', '(^|/)src/ui/', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)', '(^|/)(messages|locales?|i18n)/', '(^|/)app\\.(json|config\\.[jt]s)$'],
     explore: [
       { what: 'Routes and screens', where: 'src/app/**/*.tsx, src/features/**' },
       { what: 'API client and types', where: 'src/api/**' },
@@ -481,6 +487,7 @@ const STACK_EXTRAS = {
     },
   },
   other: {
+    uiPaths: ['\\.([jt]sx|vue|svelte|astro|mdx|[a-z]?html?|erb|haml|slim|ejs|hbs|mustache|njk|liquid|jinja2?|j2|tmpl|cshtml|razor|jsp|xaml|storyboard)$', '(^|/)(templates?|views?|layouts?|partials|themes?|components|pages|screens|widgets|public|assets)/', '\\.(css|s[ac]ss|less|styl|pcss)$', '\\.(svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$', '(^|[/.])(themes?|styles?|tokens)(/|\\.[jt]s$)', '(^|/)(messages|locales?|i18n)/', '(^|/)(tailwind|postcss)\\.config\\.[cm]?[jt]s$'],
     docImpact: {
       endpoint: ['(^|/)routes?/', '(^|/)openapi[^/]*\\.(ya?ml|json)$', '(^|/)swagger[^/]*\\.(ya?ml|json)$'],
       schema: ['(^|/)migrations?/', '\\.sql$', '(^|/)schema\\.[^/]+$'],
@@ -521,19 +528,19 @@ const FIRST_PARTY_PLUGINS = [
   'sdd-kit-react-native',
 ]
 const FIRST_PARTY_HASHES = {
-  drupal: '84a2dc7dcef6c1f1e0a26f7ea940c546d22b273453a6645482e5a3918f6a3ada',
-  ios: '5d0c6a57a8da31bd811e2e14e264ff3252ec789f1d450d7fb1c6c42ba11f59c5',
-  laravel: '3e16ca6d67effb631671c0b8c5777c5e6e4157e0a87d2d1bc1c5e3708ac6d605',
-  nextjs: 'e65e27004e2c4ea85acb074c0bc37c066768f0cf9f373e94297d094e86977645',
-  nuxt: 'fec759b91ee44eec49a4c4c1b50493770856c54a155d0ff367a1dddec013ed19',
-  'react-native': '7a1e1b2f8b2297a82c59e6a77a2072914c8709f0cef9ac0080c7c4d95586c8f0',
+  drupal: 'a7ab88868f4c38fea9fc310846c1b43b74c8c331a7b554c546d15cf16d055767',
+  ios: '4b24a543a4fad03b5cf455dedec235df5a50d54bd21c1544ce6631f87109763c',
+  laravel: '66861da1de55b29ee41e2279c50abd91e3ba923db817fa61bd67bce6b49cf4c0',
+  nextjs: 'f4d4669071dd5b2b5302d2ac28f1177102b5ed9a2d4d5ecae974f29b65c9f4f5',
+  nuxt: 'cb017bb2642adf9f3e3154ca0628ff64d93cd1f85890b85632060c3fc529973d',
+  'react-native': 'c8c33b31223234cb4c9e87064f7e161447261de854d372a4f7654fe5e09d3893',
 }
 const FIRST_PARTY_FILE_HASHES = {
-  drupal: '84a2dc7dcef6c1f1e0a26f7ea940c546d22b273453a6645482e5a3918f6a3ada',
-  ios: '5d0c6a57a8da31bd811e2e14e264ff3252ec789f1d450d7fb1c6c42ba11f59c5',
-  laravel: '3e16ca6d67effb631671c0b8c5777c5e6e4157e0a87d2d1bc1c5e3708ac6d605',
-  nextjs: 'b4a646262a8b650b5ee300bffd5b31bdf6e6381f6a5c58d3a89908b4bc10e723',
-  'react-native': '7a1e1b2f8b2297a82c59e6a77a2072914c8709f0cef9ac0080c7c4d95586c8f0',
+  drupal: 'a7ab88868f4c38fea9fc310846c1b43b74c8c331a7b554c546d15cf16d055767',
+  ios: '4b24a543a4fad03b5cf455dedec235df5a50d54bd21c1544ce6631f87109763c',
+  laravel: '66861da1de55b29ee41e2279c50abd91e3ba923db817fa61bd67bce6b49cf4c0',
+  nextjs: 'e964b243ee4c06b84757175d5c4b69c851a91ce1ca68423506cb8d44ab038337',
+  'react-native': 'c8c33b31223234cb4c9e87064f7e161447261de854d372a4f7654fe5e09d3893',
 }
 const DEV_URL_HOSTS = [
   'ddev.site',
@@ -576,7 +583,7 @@ const HOSTS = {
     skillsDir: '.cursor/skills',
   },
 }
-const KIT_VERSION = '4.10.0'
+const KIT_VERSION = '4.11.0'
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
 
 // Keys inlined at build time. Overlay manifests can never replace them.
@@ -619,6 +626,38 @@ function debugScanFor(stack) {
 // A repo is the frontend when its detected role says so or its stack's manifest does.
 function isFrontendRepo(r) {
   return r.role === 'frontend' || !!(hasOwn(STACKS, r.stack) && STACKS[r.stack].role === 'frontend')
+}
+
+/**
+ * The repo a label names, by the first of these that fits any repo: stack, role, path or folder name. When
+ * several fit, the one that holds all the listed files wins, else the only one that is not empty. Without a
+ * label the work belongs to the primary repo; with a single repo that is not empty, any other label does too.
+ * @param {string|undefined} label the label of a task, such as a role or a stack key
+ * @param {string[]|undefined} files the files the task lists
+ * @param {{ path: string, role: string, stack: string, empty?: boolean }[]} repos every detected repo
+ * @param {object} primary the repo of work without a label
+ * @returns {{ repo: object|null, reason: string }} repo is null when none or several fit; reason then lists the repos
+ * @example repoForLabel('frontend', [], [{ path: 'api', role: 'backend' }, { path: 'app', role: 'frontend' }], api).repo.path // 'app'
+ */
+function repoForLabel(label, files, repos, primary) {
+  const name = String(label || '').trim().toLowerCase()
+  if (!name) return { repo: primary, reason: '' }
+  // Only a repo Detect calls fullstack takes both labels: the catch-all stack declares that role for any repo.
+  const rolesOf = (r) => (r.role === 'fullstack' ? ['fullstack', 'backend', 'frontend'] : [r.role, hasOwn(STACKS, r.stack) ? STACKS[r.stack].role : null])
+  const folder = normalRepoPath(name)
+  const fits = [
+    (r) => r.stack === name || (hasOwn(EXTENDS, name) && EXTENDS[name] === r.stack),
+    (r) => rolesOf(r).includes(name),
+    (r) => [normalRepoPath(r.path), normalRepoPath(r.path).split('/').pop()].some((p) => p.toLowerCase() === folder),
+  ].map((by) => repos.filter(by)).find((list) => list.length) || []
+  const listed = (files || []).map(normalFile).filter(Boolean)
+  const holders = listed.length ? fits.filter((r) => listed.every((f) => f.startsWith(`${normalRepoPath(r.path)}/`))) : []
+  const live = repos.filter((r) => !r.empty)
+  const choices = [fits, holders, fits.filter((r) => !r.empty), fits.length ? [] : live]
+  const only = choices.find((list) => list.length === 1)
+  if (only) return { repo: only[0], reason: '' }
+  const shown = (list) => list.map((r) => `${r.path} (${r.role}, ${r.stack})`).join(', ')
+  return { repo: null, reason: fits.length ? `fits several repos: ${shown(fits)}` : `fits none of the repos: ${shown(live)}` }
 }
 
 // Stack-specific build-gate warning from the manifest, with {devUrl} filled in; '' when the stack has none.
@@ -981,6 +1020,18 @@ function repoDevUrl(r) {
   const hosts = r.reportedDevHosts
   return (isDevUrl(r.devUrl, hosts) ? r.devUrl : '') || (isDevUrl(manifestUrl, hosts) ? manifestUrl : '')
 }
+
+/**
+ * Repo path as Detect reports it, compared without a leading "./" or trailing "/".
+ * @param {string} p
+ * @returns {string}  "." for the current directory
+ */
+function normalRepoPath(p) {
+  return String(p || '.').replace(/^(\.\/)+/, '').replace(/\/+$/, '') || '.'
+}
+
+// Detect rule for a repo that holds no file yet. A repo Detect does not call empty counts as one with files.
+const EMPTY_REPO_RULE = "For EACH git work tree also run `git -C <path> ls-files --cached --others --exclude-standard -- . ':(exclude).ai' ':(exclude,glob)**/.DS_Store'` and set empty=true only when it succeeds and prints nothing; otherwise empty=false."
 
 /**
  * args.repos in either accepted form as one list of { path, role?, url? }: an array of such entries (or of
@@ -1407,8 +1458,8 @@ function stackCatalog() {
 // default (which changes between releases).
 // Aliases follow each new release, which suits personal use. For team
 // reproducibility, distribute a version with full model IDs here
-// (e.g. 'claude-opus-5-5'), or pin per run: args.models = { deep: 'claude-opus-5-5' }
-// or { deep: { model: 'claude-opus-5-5', effort: 'xhigh' } }.
+// (e.g. 'claude-opus-5-6'), or pin per run: args.models = { deep: 'claude-opus-5-6' }
+// or { deep: { model: 'claude-opus-5-6', effort: 'xhigh' } }.
 const MODEL_TIERS = {
   deep: { model: 'opus', effort: 'high' }, // investigation, specs, review, acceptance, decisions
   standard: { model: 'sonnet', effort: 'medium' }, // implementation, fixes, gates, verification votes
@@ -1478,7 +1529,7 @@ let discoveryMode = null
  * costSnapshot phase, or null when the run has no budget. probesFailed counts candidate
  * names agent() rejected while resolving an agent type.
  */
-const RUN_COST = { phases: {}, probesFailed: 0, cap: { limit: null, used: 0, refused: 0, phase: null } }
+const RUN_COST = { phases: {}, probesFailed: 0, cap: { limit: null, used: 0, refused: 0, phase: null, held: false } }
 let costMark = null
 
 /** Highest value args.maxAgents accepts: the runtime's own per-run backstop. */
@@ -1506,6 +1557,24 @@ function setAgentCap(value, fallback, exempt = []) {
   }
   cap.limit = value
   return []
+}
+
+/** Calls that may use the reserve while it is held: the one agent that runs the gate script. */
+const AGENT_RESERVE_LABELS = new Set(['baseline:run', 'gates:run'])
+
+/**
+ * Keeps part of the agent cap for the checks at the end of a run: a quarter of the cap, at most 20. While
+ * it is held, every other call is refused once only the reserve is left.
+ * @param {boolean} held true from the start of the run, false when its final checks begin
+ */
+function holdAgentReserve(held) {
+  RUN_COST.cap.held = held
+}
+
+/** The number of agents kept back now; 0 without a cap or once the final checks have begun. */
+function agentReserve() {
+  const { limit, held } = RUN_COST.cap
+  return held && limit !== null ? Math.min(20, Math.floor(limit / 4)) : 0
 }
 
 /** Highest value args.maxFindings accepts. */
@@ -1824,10 +1893,11 @@ async function runAgent(prompt, opts) {
   if (hostAborted()) return null
   const phaseName = (opts && opts.phase) || 'unphased'
   const cap = RUN_COST.cap
-  if (cap.limit !== null && cap.used >= cap.limit && !AGENT_CAP_EXEMPT.has(phaseName)) {
+  const reserve = opts && AGENT_RESERVE_LABELS.has(opts.label) ? 0 : agentReserve()
+  if (cap.limit !== null && cap.used >= cap.limit - reserve && !AGENT_CAP_EXEMPT.has(phaseName)) {
     if (cap.refused === 0) {
       cap.phase = phaseName
-      log(`Agent cap of ${cap.limit} reached in ${phaseName}; later agent calls are refused and their checks do not run. Fix: re-run with a higher maxAgents`)
+      log(`Agent cap of ${cap.limit} reached in ${phaseName}${reserve ? ` (${reserve} kept for the final checks)` : ''}; later agent calls are refused and their checks do not run. Fix: re-run with a higher maxAgents`)
     }
     cap.refused += 1
     return null
@@ -2438,7 +2508,7 @@ function firstPartyEntry(key) {
 }
 
 // Optional manifest blocks copied unchanged into STACK_EXTRAS.
-const MANIFEST_EXTRA_FIELDS = ['skills', 'scaffold', 'ci', 'e2e', 'e2eBackend', 'migrations', 'audit', 'markers', 'packages', 'packageManagers', 'sourceDirs', 'explore', 'docImpact', 'testIntegrity', 'security', 'gateTemplates']
+const MANIFEST_EXTRA_FIELDS = ['skills', 'scaffold', 'ci', 'e2e', 'e2eBackend', 'migrations', 'audit', 'markers', 'packages', 'packageManagers', 'sourceDirs', 'uiPaths', 'explore', 'docImpact', 'testIntegrity', 'security', 'gateTemplates']
 
 /**
  * The one projection of a manifest entry onto the registry: its STACKS row plus the trait and extra
@@ -4065,6 +4135,111 @@ async function runRepoGates(repo, instructionsFor, runOpts) {
   return { ...result, repo: repo.path, gates: [...reported, ...plan.fixed] }
 }
 
+// One call that runs the gates of every repo from the kit's script and returns what the script printed.
+const GATE_SCRIPT_SCHEMA = {
+  type: 'object',
+  required: ['found', 'planHash', 'results'],
+  properties: {
+    found: { type: 'boolean' },
+    planHash: { type: 'string' },
+    results: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['repo', 'name', 'status', 'exitCode'],
+        properties: {
+          repo: { type: 'string' },
+          name: { type: 'string' },
+          status: { type: 'string', enum: ['pass', 'fail', 'stopped'] },
+          exitCode: { type: ['integer', 'null'] },
+          log: { type: 'string' },
+          matches: { type: 'integer' },
+        },
+      },
+    },
+  },
+}
+const DEBUG_SCAN_GATE = 'Debug scan'
+
+/**
+ * A repo's part of the gate-script plan: its planned commands and the debug scan of its stack.
+ * @param {object} repo the detected repo
+ * @param {string} label names the log files, as in gateLogRules
+ * @returns {object|null} null when a gate agent must run the gates: on another host, for a plan that runs no command, or
+ *   for a stack whose build gate needs an agent to watch the dev server
+ */
+function gateScriptEntry(repo, label) {
+  const plan = gatePlanFor(repo)
+  if (HOST !== 'claude' || plan.untrusted || plan.declined || !plan.run.length || traitsFor(repo.stack).buildGateGuard) return null
+  const extras = extrasFor(repo.stack)
+  const own = hasOwnDebugPatterns(repo.stack)
+  return {
+    path: repo.path,
+    label,
+    gates: plan.run.map((g) => ({ name: g.name, command: g.command })),
+    debug: { patterns: STACKS[own ? repo.stack : 'other'].debugPatterns, dirs: extras.sourceDirs || [], testPaths: (extras.testIntegrity || {}).testPaths || [], fail: own },
+  }
+}
+
+/**
+ * Runs the plan entries through scripts/run-gates.mjs with one agent. The plan is data on standard input,
+ * and the script's hash of what it read must match the plan made here.
+ * @param {object[]} entries gateScriptEntry results
+ * @param {object} runOpts options for runAgent
+ * @returns {Promise<Map<object, object[]>>} an entry's results, one per gate; an entry without a complete result is absent
+ */
+async function runGateScript(entries, runOpts) {
+  const done = new Map()
+  if (!entries.length) return done
+  const text = JSON.stringify({ repos: entries })
+  const reply = await runAgent(
+    `Run the kit's gate script once and return what it prints. Do nothing else: do not fix, judge, explain or repeat a gate.
+Find the first of .claude/scripts/run-gates.mjs, ~/.claude/scripts/run-gates.mjs and the newest match of ~/.claude/plugins/cache/*/sdd-kit/*/scripts/run-gates.mjs (the Bash tool does not get CLAUDE_PLUGIN_ROOT, so list that glob) that exists. When none exists, return found=false, an empty planHash and no results.
+Otherwise run exactly this with Bash from the current folder, with a timeout of 600000 ms, changing only <that script>:
+node <that script> <<'SDD_GATE_PLAN'
+${text}
+SDD_GATE_PLAN
+Return found=true and the printed planHash and results unchanged. When it prints no JSON, return found=true, an empty planHash and no results.`,
+    { schema: GATE_SCRIPT_SCHEMA, agentType: 'code-explorer', ...runOpts }
+  )
+  if (!reply || reply.found !== true || reply.planHash !== sha256Hex(text)) {
+    log(`Gates: ${!reply ? 'the gate script returned nothing' : reply.found !== true ? 'the gate script was not found' : 'the gate script did not run this plan'}; gate agents run the gates`)
+    return done
+  }
+  const results = Array.isArray(reply.results) ? reply.results : []
+  for (const entry of entries) {
+    const names = [...entry.gates.map((g) => g.name), ...(entry.debug ? [DEBUG_SCAN_GATE] : [])]
+    const rows = names.map((name) => results.filter((x) => x && x.repo === entry.path && x.name === name))
+    if (rows.every((found) => found.length === 1)) done.set(entry, rows.flat())
+    else log(`Gates: the script result for ${entry.path} is incomplete; a gate agent runs its gates`)
+  }
+  return done
+}
+
+const scriptGatePassed = (x) => x.status === 'pass' && x.exitCode === 0
+
+/** A repo's gate result from script results that all passed, in the shape runRepoGates returns. */
+function scriptedRepoGates(repo, rows) {
+  const plan = gatePlanFor(repo)
+  const wrapper = execWrapperFor(repo)
+  const wrapped = new Set(plan.run.filter((g) => g.wrapped).map((g) => g.name))
+  const gates = rows.map((x) => ({
+    name: x.name,
+    status: 'pass',
+    details: wrapped.has(x.name) ? `(via ${wrapper.command})` : x.matches ? `warning: ${x.matches} debug statement(s), log: ${x.log}` : '',
+  }))
+  return { repo: repo.path, gates: [...gates, ...plan.fixed], allPassed: plan.fixed.every((g) => g.status === 'skip') }
+}
+
+/** What a gate agent is told about gates the script already ran; '' when there is no script result. */
+function scriptedGatesNote(rows) {
+  if (!rows) return ''
+  return `
+The kit's script already ran these gates on the current code:
+${rows.map((x) => `- ${x.name}: ${scriptGatePassed(x) ? 'pass' : x.status === 'stopped' ? 'stopped at the time limit' : `fail (exit code ${x.exitCode})`}, log: ${x.log || '(none)'}`).join('\n')}
+Report the passed ones as pass without running them. For each other gate read its log and report the failure from it, with that log path; run the gate again only when its log is not enough. Exit code 126 or 127 means that the tool could not start.`
+}
+
 const normalFile = (f) => String(f || '').trim().replace(/^(\.\/)+/, '')
 
 /** Whether two reported paths name the same file; one may carry a longer prefix (an absolute or container path). */
@@ -4552,11 +4727,17 @@ const FINDINGS_SCHEMA = {
           description: { type: 'string' },
           convention: { type: 'string' },
           excerpt: { type: 'string' },
+          trigger: { type: 'string' },
+          wrongResult: { type: 'string' },
+          whyUnguarded: { type: 'string' },
         },
       },
     },
   },
 }
+/** The texts that prove a critical or major finding. */
+const PROOF_FIELDS = ['trigger', 'wrongResult', 'whyUnguarded']
+const PROOF_RULE = 'Prove every critical or major finding in three fields: trigger (the input or state that causes it; for a finding about a test, the fault the test would let through), wrongResult (what goes wrong) and whyUnguarded (why no existing guard, check or test stops it). Without all three it is lowered to minor. An empty findings list is a valid answer.'
 
 const EXCERPT_LIMIT = 2000
 const EXCERPT_MARKER = '[excerpt truncated]'
@@ -4575,8 +4756,33 @@ function clipExcerpt(excerpt) {
 const SEVERITY_RANK = { critical: 0, major: 1, minor: 2 }
 
 /**
+ * Lowers each critical or major finding that lacks one of the proof texts to minor.
+ * @param {object[]} findings a dimension's findings, before the cap
+ * @returns {object[]} a lowered finding carries loweredFrom (its first severity) and missingProof (the field names)
+ */
+function lowerUnproven(findings) {
+  return findings.map((f) => {
+    const missingProof = isBlockingFinding(f) ? PROOF_FIELDS.filter((k) => typeof f[k] !== 'string' || !f[k].trim()) : []
+    return missingProof.length ? { ...f, severity: 'minor', loweredFrom: f.severity, missingProof } : f
+  })
+}
+
+/** The lowered findings of a review as the report lists them: checked, skipped by the cap or refuted. */
+function loweredList(findings) {
+  return findings.filter((f) => f.loweredFrom).map((f) => ({
+    title: f.title, file: f.file, line: f.line, dimension: f.dimension, severity: f.severity, loweredFrom: f.loweredFrom, missingProof: f.missingProof,
+    check: f.confirmed ? 'confirmed' : f.refuted ? 'refuted' : f.reason || 'no answer',
+  }))
+}
+
+/** The report-prompt line for lowered findings, ending in a newline; '' when there are none. */
+function loweredLine(lowered) {
+  return lowered.length ? `Lowered findings (list every one with its first severity and the missing proof text; they are minor and do not block): ${JSON.stringify(lowered)}\n` : ''
+}
+
+/**
  * Caps one dimension's findings. Every critical and major finding is kept; the remaining slots are filled
- * in severity, file, line and title order, so the same reviewer output always gives the same selection and order.
+ * in severity (lowered findings first among the minor ones), file, line and title order, so the same reviewer output always gives the same selection and order.
  * @param {object[]} findings a dimension's findings
  * @param {number} [max] findings kept per dimension (the run's args.maxFindings by default)
  * @returns {{ kept: object[], skipped: object[] }} skipped = the lower-severity findings beyond the cap
@@ -4587,6 +4793,7 @@ function capFindings(findings, max = REVIEW_CAP.maxFindings) {
   const sorted = [...findings].sort(
     (a, b) =>
       rank(a) - rank(b) ||
+      cmp(a.loweredFrom ? 0 : 1, b.loweredFrom ? 0 : 1) ||
       cmp(a.file ? 0 : 1, b.file ? 0 : 1) ||
       cmp(String(a.file || ''), String(b.file || '')) ||
       cmp(Number.isInteger(a.line) ? a.line : Infinity, Number.isInteger(b.line) ? b.line : Infinity) ||
@@ -4630,69 +4837,33 @@ const REVIEW_VERDICT_SCHEMA = {
   },
 }
 
-const VERIFY_LENSES = {
-  correctness: 'does the cited code really behave the way the finding claims?',
-  reproducibility: 'can you name a concrete input, state or call path in this code that triggers it?',
-  severity: 'this vote breaks a tie: weigh the evidence both ways and decide whether its impact makes it a real defect in this code',
-}
-
 /**
- * Tallies the verifier votes that returned for one finding.
- * @param {object[]} votes  verdict replies, nulls already removed
- * @param {number} needed  votes that decide the finding either way (2, or 1 for a minor design finding)
- * @returns {{confirmed: boolean, refuted: boolean, fixSize?: string, reasons: string[]}}
- *   refuted = at least `needed` votes returned real=false; fixSize is 'trivial' only when every yes vote says so
- */
-function tallyVotes(votes, needed) {
-  const yes = votes.filter((v) => v.real === true)
-  const confirmed = yes.length >= needed
-  const refuted = votes.filter((v) => v.real === false).length >= needed
-  const out = { confirmed, refuted, reasons: yes.map((v) => v.reason).filter(Boolean) }
-  if (confirmed) {
-    const sizes = yes.map((v) => v.fixSize)
-    out.fixSize = sizes.every((z) => z === 'trivial') ? 'trivial' : sizes.includes('large') ? 'large' : 'small'
-  }
-  return out
-}
-
-/**
- * Builds the verifier of a review: two votes (one for a minor design finding) and a severity tie-break
- * only when they split or one is missing. The lens line goes last so every vote on one finding shares its
- * prompt prefix up to it. In the Fix stage the same votes re-check a finding the agent reports fixed.
+ * Builds the verifier of a review: one agent per finding. No answer leaves the finding unverified, and
+ * nobody is asked a second time. In the Fix stage the same check runs on a finding reported as fixed.
  * @param {{ subject: string, models: object }} ctx  subject = what is reviewed; models = the workflow's phase models
- * @returns {(f: object, dim: { key: string }, stage?: string) => Promise<object>}
+ * @returns {(f: object, dim: { key: string }, stage?: string) => Promise<{ confirmed: boolean, refuted: boolean, unverified?: boolean, fixSize?: string, reasons: string[] }>}
  */
 function makeFindingVerifier({ subject, models }) {
-  const vote = (f, dim, lens, stage) =>
-    runAgent(
+  return async function verifyFinding(f, dim, stage = 'Review') {
+    const label = `${stage === 'Fix' ? 'reverify' : 'verify'}:${dim.key}`
+    const proof = String(f.trigger || '').trim()
+      ? `
+Trigger: ${f.trigger}${f.wrongResult ? `\nWrong result: ${f.wrongResult}` : ''}${f.whyUnguarded ? `\nWhy nothing stops it: ${f.whyUnguarded}` : ''}
+Judge two points: (1) the cited code really behaves the way the finding claims; (2) the trigger can really occur and causes it, and no existing guard stops it. Set real=true only when both hold.`
+      : `
+Judge one point: the cited code really behaves the way the finding claims.`
+    const verdict = await runAgent(
       `You verify one finding from an adversarial code review of ${subject}. Try to REFUTE it: read the cited file and line in the actual code, and default real=false if you cannot confirm it there. Do not re-rate its severity. When it is real, set fixSize: trivial (a local change of a line or two), small (within one function or file) or large (several files, or a design change).${stage === 'Fix' ? ' A fix for it has just been applied: judge the code as it stands now.' : ''}
 Finding (${dim.key}): "${f.title}" in ${f.file || '?'}${f.line ? ':' + f.line : ''}
-${f.description || ''}${f.convention ? `\nConvention: ${f.convention}` : ''}${stage === 'Fix' ? '' : excerptBlock(f)}
-Lens: ${lens} — ${VERIFY_LENSES[lens]}`,
-      { label: `${stage === 'Fix' ? 'reverify' : 'verify'}:${dim.key}`, phase: stage, schema: REVIEW_VERDICT_SCHEMA, ...models.verify }
+${f.description || ''}${f.convention ? `\nConvention: ${f.convention}` : ''}${stage === 'Fix' ? '' : excerptBlock(f)}${proof}`,
+      { label, phase: stage, schema: REVIEW_VERDICT_SCHEMA, ...models.verify }
     )
-  return async function verifyFinding(f, dim, stage = 'Review') {
-    const single = dim.key === 'design' && f.severity === 'minor'
-    const first = single
-      ? [await vote(f, dim, 'correctness', stage)]
-      : await parallel([() => vote(f, dim, 'correctness', stage), () => vote(f, dim, 'reproducibility', stage)])
-    const votes = first.filter(Boolean)
-    const label = stage === 'Fix' ? 'reverify' : 'verify'
-    if (!votes.length) {
-      log(`${label}:${dim.key} unavailable for "${f.title}"`)
+    if (!verdict || typeof verdict.real !== 'boolean') {
+      log(`${label} unavailable for "${f.title}"`)
       return { confirmed: false, refuted: false, unverified: true, reasons: [] }
     }
-    if (!single && (votes.length === 1 || votes[0].real !== votes[1].real)) {
-      const tie = await vote(f, dim, 'severity', stage)
-      if (tie) votes.push(tie)
-    }
-    const tally = tallyVotes(votes, single ? 1 : 2)
-    // A fix counts only when the votes refute the finding; missing or undecided votes leave it open.
-    if (!tally.confirmed && !tally.refuted) {
-      if (stage === 'Fix') log(`${label}:${dim.key} unavailable for "${f.title}"`)
-      else return { ...tally, unverified: true }
-    }
-    return tally
+    if (!verdict.real) return { confirmed: false, refuted: true, reasons: [] }
+    return { confirmed: true, refuted: false, reasons: [verdict.reason].filter(Boolean), fixSize: ['trivial', 'large'].includes(verdict.fixSize) ? verdict.fixSize : 'small' }
   }
 }
 
@@ -4728,7 +4899,7 @@ ${reviewDiffLines(riskScope.map((x) => x.repo), bases, changed, (r) => (riskScop
 Risk files:
 ${riskScope.map((x) => `- ${x.repo.path}: ${x.files.join(', ')}`).join('\n')}
 ${securityReviewText(riskScope.map((x) => x.repo))}
-Report concrete findings only, with file and line. ${EXCERPT_RULE}`,
+Report concrete findings only, with file and line. ${PROOF_RULE} ${EXCERPT_RULE}`,
     { label: 'review:security-deep', phase, schema: FINDINGS_SCHEMA, agentType: DEEP_SECURITY_AGENT, ...models.review }
   )
   if (!deep) {
@@ -4736,7 +4907,7 @@ Report concrete findings only, with file and line. ${EXCERPT_RULE}`,
     return { unavailable: true, reviewed: [] }
   }
   const secDim = { key: 'security' }
-  const { kept, skipped } = capFindings(deep.findings || [], maxFindings)
+  const { kept, skipped } = capFindings(lowerUnproven(deep.findings || []), maxFindings)
   const checked = await parallel(kept.map((f) => () => verify(f, secDim, phase).then((v) => ({ ...f, dimension: 'security', deepPass: true, ...v }))))
   const reviewed = [...checked, ...capSkipped(skipped, 'security', { deepPass: true })]
   return { unavailable: false, reviewed }
@@ -4744,7 +4915,7 @@ Report concrete findings only, with file and line. ${EXCERPT_RULE}`,
 
 /**
  * Reviews the diff of a run on correctness and security: each dimension on its reviewer, a second security
- * pass when the diff touches a risk area, and every finding through the two-vote verify.
+ * pass when the diff touches a risk area, and every finding through one check.
  * A dimension whose reviewer returned nothing is `unavailable`, never clean. A finding no verifier answered for
  * is `unverified` and stays open.
  * @param {object} o
@@ -4760,7 +4931,7 @@ Report concrete findings only, with file and line. ${EXCERPT_RULE}`,
  * @param {string} [o.context]  one extra line for every reviewer prompt, e.g. the changed files
  * @param {(dim: { key: string }) => object} [o.schemaFor]  the reply schema of a dimension (FINDINGS_SCHEMA by default)
  * @param {(review: object, dim: { key: string }) => object[]} [o.findingsOf]  the findings to verify from a dimension's reply (all of its findings by default); the place for per-dimension verdict handling and filters
- * @returns {Promise<{ confirmed: object[], unverified: object[], unavailable: string[], securityReview: { ran: boolean, deep: 'ran'|'skipped'|'unavailable', findings: number }, noChanges: boolean, deep: { files: number, unavailable: boolean, blocking: number } }>}
+ * @returns {Promise<{ confirmed: object[], unverified: object[], lowered: object[], unavailable: string[], securityReview: { ran: boolean, deep: 'ran'|'skipped'|'unavailable', findings: number }, noChanges: boolean, deep: { files: number, unavailable: boolean, blocking: number } }>}
  */
 async function reviewDiff({ subject, repos, bases, changed, models, phase = 'Review', dims = SHARED_REVIEW_DIMENSIONS, verify = makeFindingVerifier({ subject, models }), context = '', schemaFor = () => FINDINGS_SCHEMA, findingsOf = (review) => review.findings || [], maxFindings = REVIEW_CAP.maxFindings }) {
   const unavailable = []
@@ -4772,7 +4943,7 @@ async function reviewDiff({ subject, repos, bases, changed, models, phase = 'Rev
       `Adversarially review the changes for ${subject}.
 Read the changes from git, per repo:
 ${reviewDiffLines(repos, bases, changed)}${context ? `\n${context}` : ''}
-Question every pattern — do not assume correctness. Report concrete findings only, with file and line where possible. ${EXCERPT_RULE}
+Question every pattern — do not assume correctness. Report concrete findings only, with file and line where possible. ${PROOF_RULE} ${EXCERPT_RULE}
 Review dimension: ${dim.key}. Look specifically for: ${dim.prompt}.${dim.key === 'security' ? `\n${securityReviewText(repos)}` : ''}`,
       { label: `review:${dim.key}`, phase, schema: schemaFor(dim), ...(dim.key === 'security' ? { agentType: SECURITY_AGENT } : {}), ...models.review }
     )
@@ -4781,7 +4952,7 @@ Review dimension: ${dim.key}. Look specifically for: ${dim.prompt}.${dim.key ===
       log(`review:${dim.key} unavailable`)
       return []
     }
-    const { kept, skipped } = capFindings(findingsOf(review, dim), maxFindings)
+    const { kept, skipped } = capFindings(lowerUnproven(findingsOf(review, dim)), maxFindings)
     const checked = await parallel(kept.map((f) => () => verify(f, dim, phase).then((v) => ({ ...f, dimension: dim.key, ...v }))))
     return [...checked, ...capSkipped(skipped, dim.key)]
   }))
@@ -4792,6 +4963,7 @@ Review dimension: ${dim.key}. Look specifically for: ${dim.prompt}.${dim.key ===
   return {
     confirmed,
     unverified,
+    lowered: loweredList(all),
     unavailable,
     securityReview: securityReviewResult({
       ran: !unavailable.includes('security'),
@@ -5001,6 +5173,20 @@ function securitySkillsFor(stack) {
 function riskPathsFor(stack) {
   const s = extrasFor(stack).security
   return NEUTRAL_RISK_PATHS.concat(s && Array.isArray(s.riskPaths) ? s.riskPaths : [])
+}
+
+/**
+ * The changed files that can alter what a user sees, by the stack's own uiPaths; a stack that declares none,
+ * or an untrusted one, uses the patterns of the `other` stack. The stack's test files never count.
+ * @param {string} stack Stack key.
+ * @param {string[]} files repo-relative paths
+ * @returns {string[]}
+ */
+function uiFilesOf(stack, files) {
+  const extras = extrasFor(stack)
+  const ui = testPathMatchers(extras.uiPaths || STACK_EXTRAS.other.uiPaths)
+  const tests = testPathMatchers((extras.testIntegrity || {}).testPaths)
+  return (files || []).filter((f) => ui.some((re) => re.test(f)) && !tests.some((re) => re.test(f)))
 }
 
 // --- doc impact: begin ---
@@ -5533,7 +5719,6 @@ const MODELS = phaseModels({
   verify: 'standard',
   fix: 'standard',
   acceptance: 'deep',
-  acceptanceUnchanged: 'standard',
   e2e: 'standard',
   docs: 'standard',
   docowners: 'light',
@@ -5551,6 +5736,7 @@ const capIssues = [
   ...setAgentCap(args && typeof args === 'object' ? args.maxAgents : undefined, args && typeof args === 'object' && args.profile === 'quick' ? QUICK_MAX_AGENTS : DEFAULT_MAX_AGENTS),
   ...setReviewArgs(args && typeof args === 'object' ? args.maxFindings : undefined, args && typeof args === 'object' ? args.profile : undefined, args && typeof args === 'object' && args.profile === 'quick' ? QUICK_MAX_FINDINGS : DEFAULT_MAX_FINDINGS, ['quick', 'standard']),
 ]
+holdAgentReserve(true)
 const ATTEMPT_ARG = args && typeof args === 'object' ? args.attempt : undefined
 if (ATTEMPT_ARG !== undefined && ATTEMPT_ARG !== null && !(Number.isInteger(ATTEMPT_ARG) && ATTEMPT_ARG >= 1)) {
   capIssues.push('args.attempt must be an integer of 1 or more. Fix: pass a whole number, or leave it out for the default of 1')
@@ -5645,6 +5831,8 @@ const PROJECT_SCHEMA = {
           // tracked=false => a WIP/untracked tree (no git history for its files). Building
           // into it is high-risk: it may not be the deploy target. Surface, do not assume.
           tracked: { type: 'boolean' },
+          // true for a repo that holds no file yet, apart from its .ai folder.
+          empty: { type: 'boolean' },
           warnings: { type: 'array', items: { type: 'string' } },
           conventions: { type: 'array', items: { type: 'string' } },
           // For a stack that declares package managers: the one its lockfile names; gate commands already use it.
@@ -5746,6 +5934,10 @@ const INVESTIGATION_SCHEMA = {
   },
 }
 
+// Whether a task changes what a user sees, and the design it must match (a file or a link).
+const TASK_LOOK_PROPS = { ui: { type: 'boolean' }, design: { type: 'array', items: { type: 'string' } } }
+const TASK_LOOK_RULE = 'ui (true when the task can change what a user sees: a page, a screen, a template, a style, an image or a visible text; also true when unclear; false for work with no visible result) and design (paths or links of the design pictures, mockups or Figma frames the spec, the request or the task names for what this task shows; [] when none)'
+
 const SPEC_SCHEMA = {
   type: 'object',
   required: ['tasks', 'acceptanceCriteria'],
@@ -5772,11 +5964,12 @@ const SPEC_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        required: ['id', 'title', 'approach'],
+        required: ['id', 'title', 'approach', 'ui'],
         properties: {
           id: { type: 'integer' },
           title: { type: 'string' },
           stack: { type: 'string' },
+          ...TASK_LOOK_PROPS,
           files: { type: 'array', items: { type: 'string' } },
           approach: { type: 'string' },
           verify: { type: 'string' },
@@ -5814,6 +6007,7 @@ const SPEC_FILE_SCHEMA = {
           id: { type: 'integer' },
           title: { type: 'string' },
           stack: { type: 'string' },
+          ...TASK_LOOK_PROPS,
           files: { type: 'array', items: { type: 'string' } },
           approach: { type: 'string' },
           verify: { type: 'string' },
@@ -5832,6 +6026,8 @@ const SPEC_LOAD_SCHEMA = {
   required: [...SPEC_FILE_SCHEMA.required, 'found', 'taskLines', 'archiveLines'],
   properties: {
     ...SPEC_FILE_SCHEMA.properties,
+    // The pictures before the build depend on ui, so the loader must state it for each task.
+    tasks: { ...SPEC_FILE_SCHEMA.properties.tasks, items: { ...SPEC_FILE_SCHEMA.properties.tasks.items, required: ['id', 'title', 'ui'] } },
     // false when no folder under .ai/specs/ matches the reference.
     found: { type: 'boolean' },
     // Top-level "- [ ] N. Title" lines outside HTML comments, verbatim and in file order.
@@ -6085,15 +6281,6 @@ function costTable(cost) {
 }
 
 /**
- * Repo path as Detect reports it, compared without a leading "./" or trailing "/".
- * @param {string} p
- * @returns {string}  "." for the current directory
- */
-function normalRepoPath(p) {
-  return String(p || '.').replace(/^(\.\/)+/, '').replace(/\/+$/, '') || '.'
-}
-
-/**
  * The scope rule every gate-fix and Fix prompt carries.
  * @param {string[]} files  the repo's changed files
  * @param {string[]} [cited]  files the findings cite (Fix only)
@@ -6107,7 +6294,7 @@ function gateFixScope(files, cited) {
   return `${scope}. Report a violation in any other file as "pre-existing (not in scope)" and leave it. Never edit the Must-NOT-change guard tests.`
 }
 
-/** A confirmed finding the Fix phase takes: critical, major, or a minor every yes vote sized trivial. */
+/** A confirmed finding the Fix phase takes: critical, major, or a minor its check sized trivial. */
 const isFixableFinding = (f) => f.severity === 'critical' || f.severity === 'major' || (f.severity === 'minor' && f.fixSize === 'trivial')
 
 /**
@@ -6268,27 +6455,51 @@ const RULE_REVIEW_SCHEMA = {
           file: { type: 'string' },
           line: { type: 'integer' },
           description: { type: 'string' },
+          trigger: { type: 'string' },
+          wrongResult: { type: 'string' },
+          whyUnguarded: { type: 'string' },
         },
       },
     },
   },
 }
 
+const PICTURES_SCHEMA = {
+  type: 'object',
+  required: ['pictures'],
+  properties: {
+    pictures: { type: 'array', items: { type: 'object', required: ['page', 'file'], properties: { page: { type: 'string' }, file: { type: 'string' } } } },
+    // Why a page has no picture; empty when every page has one.
+    reason: { type: 'string' },
+  },
+}
+
 const VISUAL_SCHEMA = {
   type: 'object',
-  required: ['ran', 'findings'],
+  required: ['ran', 'findings', 'compared'],
   properties: {
     ran: { type: 'boolean' },
     url: { type: 'string' },
+    // One row per page looked at: what it was compared with, and why not when it was not.
+    compared: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['page', 'with'],
+        properties: { page: { type: 'string' }, with: { type: 'string', enum: ['design', 'before', 'none'] }, reason: { type: 'string' } },
+      },
+    },
     findings: {
       type: 'array',
       items: {
         type: 'object',
         required: ['area', 'severity', 'description'],
         properties: {
-          area: { type: 'string', enum: ['theming', 'ui', 'ux', 'responsive', 'a11y-contrast'] },
+          area: { type: 'string', enum: ['theming', 'ui', 'ux', 'responsive', 'a11y-contrast', 'unrequested-change', 'design-mismatch'] },
           severity: { type: 'string', enum: ['critical', 'major', 'minor'] },
           description: { type: 'string' },
+          // Path of the repo that owns the page, when the walk covers several.
+          repo: { type: 'string' },
           screenshot: { type: 'string' },
         },
       },
@@ -6388,6 +6599,7 @@ When there is a separate backend and frontend repo, set contractSync: installed=
 
 Always include the actual debug-statement scan as a gate, using the matched stack's debug patterns (grep for those tokens outside tests).
 For EACH repo, check git status: run \`git -C <path> rev-parse --is-inside-work-tree\` and \`git -C <path> ls-files | head -1\`. Set tracked=true only when the repo is a git work tree WITH committed files. If a "repo" is an untracked/WIP directory (no .git, or no tracked files — e.g. a scratch frontend that was never committed), set tracked=false and add a warning like "frontend at <path> is untracked WIP — unverified deploy target". Never silently treat a WIP tree as the production target.
+${EMPTY_REPO_RULE}
 Set crossRepo=true when backend and frontend live in different repo roots. Return one entry per detected repo with its path.
 
 ${stackDiscoveryPrompt()}`,
@@ -6398,7 +6610,7 @@ const project = detection.project
 const { list: detectedRepos, stackOverlay, untrusted: untrustedManifests } = resolveDetect(project, { failure: detection.failure, roots: repoHints })
 // Precedence: run argument, then .claude/sdd-kit.json, then the built-in default.
 const runConfig = runSettings(isObj ? args : undefined)
-const repos = !repoHints && runConfig.repos.source !== 'default' && runConfig.repos.source !== 'argument' ? applyFileRepos(detectedRepos, runConfig.repos.value) : detectedRepos
+const knownRepos = !repoHints && runConfig.repos.source !== 'default' && runConfig.repos.source !== 'argument' ? applyFileRepos(detectedRepos, runConfig.repos.value) : detectedRepos
 if (runConfig.profile.source !== 'argument' && runConfig.profile.value !== PROFILE) {
   PROFILE = runConfig.profile.value
   CONVERGE_ROUNDS = PROFILE === 'quick' ? 1 : 2
@@ -6411,13 +6623,34 @@ if (runConfig.maxAgents.source !== 'argument' && (runConfig.maxAgents.source !==
 if (runConfig.profile.source === SETTINGS_FILE) {
   setReviewArgs(args && typeof args === 'object' ? args.maxFindings : undefined, PROFILE, PROFILE === 'quick' ? QUICK_MAX_FINDINGS : DEFAULT_MAX_FINDINGS, ['quick', 'standard'])
 }
-const crossRepo = !!(project && project.crossRepo) || repos.length > 1
-const frontendRepo = repos.find(isFrontendRepo)
-const primaryRepo = repos.find((r) => r.role === 'backend' || r.role === 'fullstack') || repos[0]
-const stackConventions = Array.from(new Set(repos.flatMap((r) => r.conventions || [])))
-const devUrl = resolveDevUrl(devUrlHint, repos)
 const hinted = normalizeRepoHints(repoHints)
-const frontends = frontendTargets(repos, hinted.entries, devUrlHint)
+// A repo without files takes no part in the run, unless every repo is empty or a task is routed to it.
+let repos, emptyRepos, crossRepo, frontendRepo, primaryRepo, backendRepo, stackConventions, devUrl, frontends, frontendPasses, contractSync, e2eSkip
+/**
+ * Sets the repos of this run and everything derived from them.
+ * @param {object[]} list the repos that take part
+ */
+function useRepos(list) {
+  repos = list
+  emptyRepos = knownRepos.filter((r) => !list.includes(r))
+  crossRepo = repos.length > 1 || (!emptyRepos.length && !!(project && project.crossRepo))
+  frontendRepo = repos.find(isFrontendRepo)
+  primaryRepo = repos.find((r) => r.role === 'backend' || r.role === 'fullstack') || repos[0]
+  backendRepo = repos.find((r) => r.role === 'backend')
+  stackConventions = Array.from(new Set(repos.flatMap((r) => r.conventions || [])))
+  devUrl = resolveDevUrl(devUrlHint, repos)
+  frontends = frontendTargets(repos, hinted.entries, devUrlHint)
+  frontendPasses = frontendPassesLine(frontends.targets)
+  // The checker runs only with an allowlisted command (contractSyncCommandFor) in one of the two detected repos.
+  contractSync = backendRepo && frontendRepo && backendRepo.path !== frontendRepo.path && project && project.contractSync && project.contractSync.installed
+    ? {
+        command: contractSyncCommandFor(project.contractSync.command),
+        repo: [backendRepo.path, frontendRepo.path].includes(project.contractSync.repo) ? project.contractSync.repo : frontendRepo.path,
+      }
+    : null
+  e2eSkip = frontendRepo ? e2eSkipFor(frontendRepo, e2eArg, !!frontendRepo.e2eConfig) : null
+}
+useRepos(knownRepos.some((r) => !r.empty) ? knownRepos.filter((r) => !r.empty) : knownRepos)
 // The ledger every exit after Detect carries; later stages add their own entries.
 const trustLedger = [blockingUntrusted(untrustedManifests, repos).length ? assure(STACK_TRUST_CHECK, 'fail', 'untrusted stack manifest') : assure(STACK_TRUST_CHECK, 'pass'), ...detectAssurance(project, detection.failure)]
 const stopLedger = (check, status, reason) => assureInto(trustLedger, assure(check, status, reason))
@@ -6430,28 +6663,41 @@ if (runError) {
   log(runError)
   return { error: runError, ...askResult(), agentCap: agentCapResult(), assurance: stopLedger('repo-warnings', 'fail', runError) }
 }
-const frontendPasses = frontendPassesLine(frontends.targets)
-const backendRepo = repos.find((r) => r.role === 'backend')
-// The checker runs only with an allowlisted command (contractSyncCommandFor) in one of the two detected repos.
-const contractSync = backendRepo && frontendRepo && backendRepo.path !== frontendRepo.path && project && project.contractSync && project.contractSync.installed
-  ? {
-      command: contractSyncCommandFor(project.contractSync.command),
-      repo: [backendRepo.path, frontendRepo.path].includes(project.contractSync.repo) ? project.contractSync.repo : frontendRepo.path,
-    }
-  : null
-const e2eSkip = frontendRepo ? e2eSkipFor(frontendRepo, e2eArg, !!frontendRepo.e2eConfig) : null
 if (contractSync && contractSync.command) log(`Detect: contract-sync installed — runs as a gate (${contractSync.command} in ${contractSync.repo})`)
 log(`Detect: ${repos.map((r) => `${r.role}:${r.stack}@${r.path}`).join(', ')}${crossRepo ? ' (cross-repo)' : ''}`)
-const repoWarnings = repos.flatMap((r) => (r.warnings || []).concat(r.tracked === false ? [`${r.role} repo "${r.path}" is untracked/WIP — unverified deploy target`] : []))
-if (repoWarnings.length) repoWarnings.forEach((w) => log(`⚠ ${w}`))
+if (emptyRepos.length) log(`Repo(s) without files, left out unless a task names one: ${emptyRepos.map((r) => r.path).join(', ')}`)
+// An uncommitted repo may not be the deploy target, so it holds the verdict; Detect's other notes are only listed.
+const repoWarnings = repos.filter((r) => r.tracked === false).map((r) => `${r.role} repo "${r.path}" is untracked/WIP — unverified deploy target`)
+const repoNotes = repos.flatMap((r) => r.warnings || [])
+repoWarnings.forEach((w) => log(`⚠ ${w}`))
+repoNotes.forEach((n) => log(`Note: ${n}`))
 
-function repoForStack(stack) {
-  if (!stack) return primaryRepo
-  return repos.find((r) => r.stack === stack) || primaryRepo
+const agentForStack = (stack) => STACK_AGENT[stack] || 'general-purpose'
+// The label a task carries for a repo: its stack, or its path when another repo has the same stack.
+const labelFor = (repo) => (repos.filter((r) => r.stack === repo.stack).length > 1 ? normalRepoPath(repo.path) : repo.stack)
+// The repos that got a code task of this run.
+const taskRepos = new Set()
+const repoForTask = (task) => repoForLabel(task.stack, task.files, [...repos, ...emptyRepos], primaryRepo)
+const routeProblem = (task, reason) => `task ${task.id} "${String(task.title || '').slice(0, 80)}" is labelled "${String(task.stack).slice(0, 40)}", which ${reason}. Fix: label it with the stack, role or folder of one repo, then re-run`
+/** Marks a repo as one that has a code task; a repo that was left out as empty takes part from here on. */
+function joinRun(repo) {
+  if (!repos.includes(repo)) useRepos([...repos, repo])
+  taskRepos.add(repo)
 }
-function agentForStack(stack) {
-  return STACK_AGENT[stack] || STACK_AGENT[(primaryRepo && primaryRepo.stack)] || 'general-purpose'
+/**
+ * Finds the repo of every task before anything is built; an empty repo that gets a task joins the run.
+ * @param {object[]} list code tasks
+ * @returns {string} what is wrong, naming each task that fits no single repo; '' when every task has one
+ */
+function routeTasks(list) {
+  const routes = list.map((task) => ({ task, ...repoForTask(task) }))
+  const lost = routes.filter((r) => !r.repo)
+  if (lost.length) return lost.map((r) => routeProblem(r.task, r.reason)).join('; ')
+  routes.forEach((r) => joinRun(r.repo))
+  return frontends.error
 }
+// The repos whose checks run: those with a task and those in which the run changed a file.
+const touchedRepos = () => repos.filter((r) => taskRepos.has(r) || changedIn(r).length)
 function gateInstructionsFor(repo) {
   const cmds = (repo.gateCommands || []).map((g) => `- ${g.name}: ${g.command}`).join('\n')
   return `Run the detected quality gates for the ${repo.role} repo (${repo.stack}) located at "${repo.path}". cd into it first.
@@ -6576,7 +6822,7 @@ if (specRef) {
 3. Extract the top-level task lines with exactly this command, run from the spec folder; it removes HTML comment text first, so a commented-out task is dropped and an inline comment does not hide its task:
    awk '{l=$0; o=""; while (l != "") { if (c) { i=index(l, "-->"); if (!i) l=""; else { l=substr(l, i+3); c=0; o=o " " } } else { i=index(l, "<!--"); if (!i) { o=o l; l="" } else { o=o substr(l, 1, i-1) " "; l=substr(l, i+4); c=1 } } } if (o ~ /^- \\[[ xX]\\] [0-9]+\\./) print o}' tasks.md
    Return every printed line verbatim and in order as taskLines. When tasks-archive.md exists, run the same command on it and return its lines as archiveLines; otherwise archiveLines is []. Also return the data rows of the "## Traceability" table of tasks.md (lines starting with "|" that name an AC, MNC or NFR id; not the header or separator) verbatim as traceLines; [] when absent. Never return the text of either file. Owner gates (tasks titled "Gate: ...") and manual tasks ("Manual: ...") are decided from taskLines by the workflow; never tick, skip or reorder one.
-4. Parse only the unchecked tasks of tasks.md: integer id, title, any "Verify:" criterion, a stack tag if present and the "Covers:" ids. Return no task bodies.
+4. Parse only the unchecked tasks of tasks.md: integer id, title, any "Verify:" criterion, a stack tag if present, the "Covers:" ids, ${TASK_LOOK_RULE}. A design file inside the spec folder is returned with the folder in its path. Return no task bodies.
 Return found, specId (the folder name), the relative specFolder, taskLines, archiveLines, status (as read), ticket, type, size (the frontmatter size as written, empty when absent), openQuestions, acceptanceCriteria, mustNotChange, inScope, outOfScope, boundaries (the Always, Ask first and Never items of the "Boundaries" section as always, askFirst and never; empty lists when absent), brs (the ids in the frontmatter \`brs\` list; empty when absent), businessRulesFile (true when business-rules.md exists in the spec folder), nfrs, conventions, and the unchecked tasks.`,
     { phase: 'Spec', schema: SPEC_LOAD_SCHEMA, agentType: 'code-explorer', ...MODELS.spec }
   )
@@ -6692,6 +6938,11 @@ Return rules as { id, text, source } with the full rule text and the file it was
     log(`Rules: ${ruleSet.length} loaded for ${specId}${ruled ? '' : ' (loader returned no result)'}`)
   }
   tasks = gateCut.build
+  const lostTasks = routeTasks(tasks)
+  if (lostTasks) {
+    log(lostTasks)
+    return { specRef, specId, error: lostTasks, ...askResult(), agentCap: agentCapResult(), assurance: stopLedger('task-routing', 'fail', lostTasks) }
+  }
   manualTasks = gateCut.manual
   ownerCut = gateCut.cut
   specTaskLines = taskLines
@@ -6774,7 +7025,7 @@ Investigation:
 ${briefRules.length ? `- Business rules from ${brief.path} (each must be enforced; cite its BR id in the AC that proves it, e.g. "AC-2 (BR-31): ..."): ${briefRules.join('; ')}
 ` : ''}
 Also write acceptanceCriteria ("AC-n: " + EARS "WHEN <trigger> THE SYSTEM SHALL <response>" or Given/When/Then, one observable outcome each) and mustNotChange ("MNC-n: " + existing behavior on the touched code paths that must remain identical). Also write inScope and outOfScope (what this feature does and does not cover) and boundaries (always, askFirst, never: derive them from the conventions and risks). When authorization per role, a latency budget, an accessibility level, or personal-data handling is at stake, also write nfrs ("NFR-n: <attribute>: <requirement with a measurable target>"); otherwise leave nfrs empty.
-Each task needs: integer id, title, the "stack" it targets (one of ${repos.map((r) => r.stack).join('/')}), likely files, an approach, a one-line verify criterion, and covers (the AC/MNC/NFR ids it satisfies). Order so each builds on the previous; group backend-before-frontend where the frontend consumes new backend work.
+Each task needs: integer id, title, the "stack" it targets (one of ${repos.map(labelFor).join('/')}${emptyRepos.length ? `, or, only when the feature starts one of these repos that hold no code yet, ${emptyRepos.map((r) => normalRepoPath(r.path)).join('/')}` : ''}), likely files, an approach, a one-line verify criterion, covers (the AC/MNC/NFR ids it satisfies), ${TASK_LOOK_RULE}. Order so each builds on the previous; group backend-before-frontend where the frontend consumes new backend work.
 Skip tasks for pieces already marked 'complete'. Every broken link above MUST be covered by a task that makes the target resolve end-to-end — a feature that ends at a 404/missing target is not shippable.
 A step only a person can perform (a check on a real device or in a real mailbox, a client sign-off, a production action) is a task whose title starts with "Manual: " (case-sensitive, plain text); it is never built and goes to the manual test plan. Every other task is code and has no prefix. Never write a "Gate: " task: only the owner adds one.
 ${askPromptBlock()}`,
@@ -6797,6 +7048,11 @@ ${askPromptBlock()}`,
     log('Spec produced no tasks.')
     return { feature, project, investigation, error: 'no tasks generated', ...askResult(), agentCap: agentCapResult(), assurance: stopLedger('spec', 'fail', 'no tasks generated') }
   }
+  const lostTasks = routeTasks(tasks)
+  if (lostTasks) {
+    log(lostTasks)
+    return { feature, error: lostTasks, ...askResult(), agentCap: agentCapResult(), assurance: stopLedger('task-routing', 'fail', lostTasks) }
+  }
   log(`Spec: ${tasks.length} task(s)${manualTasks.length ? `, plus Manual task(s) ${manualTasks.map((t) => t.id).join(', ')} for the manual test plan` : ''}`)
 
   const gatesDoc = repos
@@ -6814,7 +7070,7 @@ Spec folder (never compute "highest number + 1" — parallel sessions collide):
 Write (lowercase names, no AI-marker/changelog comments):
 1. spec-lite.md — YAML frontmatter: id (folder name), title, type: feature, size, priority: P2, status: draft, ticket: ${ticket || '<blank>'}, stakeholders: [], approved_by: <blank>, approved_at: <blank> (<blank> = key written with no value, e.g. "approved_by:"; never the literal text "<blank>", "(empty)" or "none"), created: $(date +%Y-%m-%d), stacks, slice: ${slice || '<blank>'}, brs: [${briefRules.map((r) => String(r).split(':')[0].trim()).join(', ')}]. Sections: Summary; Context (name ${brief ? brief.path : 'the product brief'} as the rules' source when there is one); Scope (In/Out); Must NOT change; Acceptance criteria;${nfrs.length ? ' Quality attributes (a table: | ID | Attribute | Requirement | Verified by |, one row per NFR);' : ''} Boundaries (Always / Ask first / Never — derive from the conventions and risks); Technical context (relevant files, approach, repos); Open questions (the investigation's open questions as unchecked items${briefDraft && briefRules.length ? `, plus one unchecked "Assumption: <BR-nn> is an unvalidated draft rule (${brief.path}, owner ${brief.owner || 'unnamed'})" per brief rule cited` : ''}); footer "Next: ship-feature {spec:\\"<specId>\\"}".${slice && brief ? `
 3. In the backlog.md next to ${brief.path}, set slice ${slice}'s Spec field to the specId and its Status to specced. Change nothing else in that file.` : ''}
-2. tasks.md — ordered checklist "- [ ] N. {title} ({stack})" each with a "Covers: ..." line and nested "- [ ] N.x **Verify**: {criterion}". Task kinds come from the plain-text title prefix right after "N. " (case-sensitive, no bold or backticks): keep a "Manual: " title exactly as given, so it reads "- [ ] N. Manual: {step}", and give code tasks no prefix; write no "Gate: " task. Then a "## Traceability" heading followed by a table (| ID | Criterion (short) | Verified by | Kind (test/manual) | Task |) with one row per AC, MNC and NFR; then "Verification gates" listing the ACTUAL detected gates (do NOT hardcode commands): ${gatesDoc}; then "Done when".
+2. tasks.md — ordered checklist "- [ ] N. {title} ({stack})" each with a "Covers: ..." line and nested "- [ ] N.x **Verify**: {criterion}". Task kinds come from the plain-text title prefix right after "N. " (case-sensitive, no bold or backticks): for a task with a design, add a nested "- Design: <path or link>" line; keep a "Manual: " title exactly as given, so it reads "- [ ] N. Manual: {step}", and give code tasks no prefix; write no "Gate: " task. Then a "## Traceability" heading followed by a table (| ID | Criterion (short) | Verified by | Kind (test/manual) | Task |) with one row per AC, MNC and NFR; then "Verification gates" listing the ACTUAL detected gates (do NOT hardcode commands): ${gatesDoc}; then "Done when".
 
 Feature: ${feature}
 Repos: ${JSON.stringify(repos.map((r) => ({ role: r.role, stack: r.stack, path: r.path })))}
@@ -6933,7 +7189,7 @@ if (codeTasks.length) {
     return byPath.get(key)
   }
   for (const task of codeTasks) {
-    const repo = repoForStack(task.stack)
+    const repo = repoForTask(task).repo
     if (repo && repo.tracked === true) target(repo).switchBranch = true
   }
   if (specRepoPath) {
@@ -7019,6 +7275,13 @@ if (prepareTargets.length) {
   logBases(baseRevisions)
 }
 
+/** Where a repo's pages are seen: its address, plus how to open them for a stack that is not looked at in a browser. */
+function lookAddress(repo, url) {
+  const target = frontends.targets.find((t) => t.repo === repo)
+  const own = hasOwn(STACKS, repo.stack) && !isUntrustedStack(repo.stack) ? STACKS[repo.stack] : {}
+  return `${repo.path} (${repo.stack}) at ${url || (target && target.url) || repoDevUrl(repo) || 'an address you discover'}${own.visual && own.visual !== 'playwright-mcp' ? ` (${own.acceptance})` : ''}`
+}
+
 // --- Build (serial; right specialist + repo per task; budget-guarded) ----
 const built = []
 const failedTasks = []
@@ -7035,7 +7298,8 @@ async function buildTasks(list) {
       list.filter((t) => t.id >= task.id).forEach((t) => failedTasks.push(t.id))
       break
     }
-    const repo = repoForStack(task.stack)
+    const { repo } = repoForTask(task)
+    joinRun(repo)
     const priorContext = built.length ? `Already completed: ${built.map((b) => b.summary).join('; ')}` : 'This is the first task.'
     // write-spec makes task 1 of a refactor spec the characterization task.
     const characterization = specType === 'refactor' && (task.id === 1 || /characteri[sz]ation/i.test(task.title || ''))
@@ -7064,7 +7328,7 @@ Standards: no changelog/AI-marker comments, lowercase doc filenames, match surro
 ${specTrackNote}
 ${NO_VCS_WRITES} ${OWNER_STEP_NOTE}
 Set completed=true only if the task is fully done with a passing test. Return what you changed (full repo-relative paths), the test files you wrote or extended in testFiles (empty when none), and every assumption you made where the spec was silent in assumptions (empty when none).`,
-      { label: `build:t${task.id}`, phase: 'Build', schema: BUILD_SCHEMA, agentType: agentForStack(task.stack), ...MODELS.build }
+      { label: `build:t${task.id}`, phase: 'Build', schema: BUILD_SCHEMA, agentType: agentForStack(repo.stack), ...MODELS.build }
     )
     if (result) recordChanged(repo, result.changedFiles)
     if (result && result.completed === true) {
@@ -7089,27 +7353,49 @@ ${gateLogRules('gates:contract-sync')}`
 }
 // The gate results of the run before any code is written; later failures that match them are pre-existing.
 let gateBaseline = null
+// Repos whose gates ran at least once.
+const gatedRepos = new Set()
+/** Runs the gates again when git shows a change in a repo whose gates have not run yet. */
+async function gateNewlyTouched() {
+  if (gates && touchedRepos().some((r) => !gatedRepos.has(r))) gates = await gatesUntilGreen()
+}
 async function runGates({ takingBaseline = false } = {}) {
   const extraJobs = []
-  if (contractSync && (isUntrustedStack(backendRepo.stack) || isUntrustedStack(frontendRepo.stack))) {
+  const scope = touchedRepos()
+  scope.forEach((r) => gatedRepos.add(r))
+  const kind = takingBaseline ? 'baseline' : 'gates'
+  const entries = new Map(scope.map((r) => [r, gateScriptEntry(r, `${kind}:${r.role}`)]).filter(([, entry]) => entry))
+  let syncEntry = null
+  let scripted = new Map()
+  if (!contractSync || ![backendRepo, frontendRepo].some((r) => scope.includes(r))) {
+    // Nothing the checker compares was touched.
+  } else if (isUntrustedStack(backendRepo.stack) || isUntrustedStack(frontendRepo.stack)) {
     extraJobs.push(async () => ({ repo: contractSync.repo, gates: [{ name: 'contract-sync', status: 'unreachable', details: NOT_RUN_UNTRUSTED }], allPassed: false }))
-  } else if (contractSync && (!contractSync.command || backendRepo.declinedStack || frontendRepo.declinedStack)) {
+  } else if (!contractSync.command || backendRepo.declinedStack || frontendRepo.declinedStack) {
     const details = contractSync.command ? `${NOT_RUN_DECLINED}: a repo's stack comes from a declined manifest)` : `${NOT_RUN_DECLINED}: the contract-sync command Detect reported is not allowlisted)`
     extraJobs.push(async () => ({ repo: contractSync.repo, gates: [{ name: 'contract-sync', status: 'unreachable', details }], allPassed: false }))
-  } else if (contractSync) {
+  } else {
+    if (HOST === 'claude') syncEntry = { path: contractSync.repo, label: 'gates:contract-sync', gates: [{ name: 'contract-sync', command: contractSync.command }] }
     extraJobs.push(async () => {
-      const result = await runAgent(contractSyncInstructions(), { label: 'gates:contract-sync', phase: 'Gates', schema: GATES_SCHEMA, ...MODELS.gatesFix })
+      const rows = scripted.get(syncEntry)
+      if (rows && rows.every(scriptGatePassed)) return { repo: contractSync.repo, gates: [{ name: 'contract-sync', status: 'pass', details: '' }], allPassed: true }
+      const result = await runAgent(contractSyncInstructions() + scriptedGatesNote(rows), { label: 'gates:contract-sync', phase: 'Gates', schema: GATES_SCHEMA, ...MODELS.gatesFix })
       return result ? { ...result, gates: (result.gates || []).map(boundGateDetails) } : result
     })
   }
+  scripted = await runGateScript([...entries.values(), ...(syncEntry ? [syncEntry] : [])], { label: `${kind}:run`, phase: takingBaseline ? 'Prepare' : 'Gates', ...MODELS.prepare })
   return runGateSet({
-    repos,
+    repos: scope,
     changedIn: takingBaseline ? null : changedIn,
     baseline: takingBaseline ? null : gateBaseline,
     extraJobs,
-    runRepo: (r) => runRepoGates(r, gateInstructionsFor, takingBaseline
-      ? { label: `baseline:${r.role}`, phase: 'Prepare', schema: GATES_SCHEMA, ...MODELS.gatesFix }
-      : { label: `gates:${r.role}`, phase: 'Gates', schema: GATES_SCHEMA, ...MODELS.gatesFix }),
+    runRepo: (r) => {
+      const rows = scripted.get(entries.get(r))
+      if (rows && rows.every(scriptGatePassed)) return scriptedRepoGates(r, rows)
+      return runRepoGates(r, (repo) => gateInstructionsFor(repo) + scriptedGatesNote(rows), takingBaseline
+        ? { label: `baseline:${r.role}`, phase: 'Prepare', schema: GATES_SCHEMA, ...MODELS.gatesFix }
+        : { label: `gates:${r.role}`, phase: 'Gates', schema: GATES_SCHEMA, ...MODELS.gatesFix })
+    },
   })
 }
 // Failing gates a fix round left stuck, by signature, with the owner action the agent reported.
@@ -7157,7 +7443,7 @@ const resumedBuild = specTaskLines.some((l) => {
 })
 if ((specType === 'bug' || specType === 'improvement') && mustNotChange.length && tasks.length && !resumedBuild) {
   phase('Build')
-  const guardRepo = repoForStack(tasks[0].stack)
+  const guardRepo = repoForTask(tasks[0]).repo
   const guard = await runAgent(
     `Write guard tests for the Must NOT change items of this ${specType} spec, then run them against the UNCHANGED code. Work in the ${guardRepo.role} repo (${guardRepo.stack}) at "${guardRepo.path}" — cd there.
 Must NOT change: ${mustNotChange.join('; ')}
@@ -7167,7 +7453,7 @@ ${NO_VCS_WRITES} ${OWNER_STEP_NOTE}
 An item no automated test can pin (for example a visual or third-party behavior) gets no test: return it in manual as { id, reason } and a person checks it in the manual test plan.
 Set completed=true only when every other guard test exists and passes. Return the files you changed in changedFiles, the test files in testFiles, and assumptions (empty when none).${hasOwn(ANSWERS_ARG, 'Q-guard-1') ? `
 The owner answered the question an earlier run raised about a failing guard (Q-guard-1): ${JSON.stringify(String(ANSWERS_ARG['Q-guard-1']))}. When it says the item is wrong and names the behavior to pin, pin that behavior instead and record the answer in assumptions; when it says the current behavior is a bug, leave the guard red and report it as before.` : ''}`,
-    { label: 'build:guard', phase: 'Build', schema: GUARD_SCHEMA, agentType: agentForStack(tasks[0].stack), ...MODELS.build }
+    { label: 'build:guard', phase: 'Build', schema: GUARD_SCHEMA, agentType: agentForStack(guardRepo.stack), ...MODELS.build }
   )
   if (hostAborted()) return hostAbortResult({ notRun: tasks.map((t) => t.id), assurance: trustLedger })
   if (guard) recordChanged(guardRepo, guard.changedFiles)
@@ -7245,6 +7531,36 @@ if (!resumedBuild && pending.length && (!budget.total || budget.remaining() >= 2
   gateBaseline = gateBaselineOf(first.allGates)
   log(`Gates baseline: ${first.allGates.filter((g) => g.status === 'fail').length} gate(s) failing before the build`)
 }
+// --- Visual: the look before the build, for the comparison in Acceptance ---
+// Once the build starts the old look is gone, so the pictures are taken here; a task with a design needs none.
+const pictureDir = `.ai/logs/visual/${specId && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(specId) ? specId : 'run'}`
+const lookTasks = tasks.filter((t) => t.ui === true)
+const designOf = (t) => (Array.isArray(t.design) ? t.design : []).filter((d) => typeof d === 'string' && d.trim()).map((d) => d.replace(/\s+/g, ' ').trim().slice(0, 300))
+// A repo without files has no earlier look.
+const undesigned = lookTasks.filter((t) => !designOf(t).length && !emptyRepos.includes(repoForTask(t).repo))
+let beforePictures = []
+let noPictureReason = 'no picture was taken before the build'
+if (resumedBuild) noPictureReason = 'the build had already started, so the earlier look was gone'
+else if (undesigned.length && browserOff()) noPictureReason = SETTINGS_BROWSER_OFF_NOTE
+else if (undesigned.length) {
+  phase('Visual')
+  costSnapshot('Visual')
+  const seen = await runAgent(
+    `Save pictures of how the app looks now, before anything is built. Take pictures only: judge nothing and change no code, no data and no git state.
+Tasks that will change the look:
+${undesigned.map((t) => `- Task ${t.id}: ${t.title} — ${lookAddress(repoForTask(t).repo)}`).join('\n')}
+1. Find the pages or screens these tasks change, at most 8 in total. Leave out a page that does not exist yet.
+2. Create ${pictureDir}/ in the current directory and write a .gitignore containing exactly "*" inside it.
+3. Save each page as ${pictureDir}/<page>-1440.png and ${pictureDir}/<page>-390.png: the full page at 1440 px and at 390 px width, light theme; on a simulator one picture, <page>.png. Move a picture there when the tool saves it elsewhere, and check with ls that it is there. Replace older pictures.
+Sign in only with the project's own test accounts. Never trigger a native alert, confirm or prompt dialog.
+Return pictures: one item per saved file with page (its address or screen name) and file (its path from the current directory). When the app does not respond or a page could not be opened, say so in reason and return the pictures you have.`,
+    { phase: 'Visual', label: 'before-pictures', schema: PICTURES_SCHEMA, ...MODELS.prepare }
+  )
+  if (hostAborted()) return hostAbortResult({ notRun: tasks.map((t) => t.id), assurance: trustLedger })
+  beforePictures = ((seen && seen.pictures) || []).filter((p) => p && normalFile(p.file).startsWith(`${pictureDir}/`) && /^[\w./-]+$/.test(p.file) && !p.file.includes('..'))
+  if (seen && seen.reason) noPictureReason = String(seen.reason).replace(/\s+/g, ' ').trim().slice(0, 300)
+  log(`Visual: ${beforePictures.length} picture(s) taken before the build${beforePictures.length ? '' : ` (${noPictureReason})`}`)
+}
 while (true) {
   phase('Build')
   costSnapshot('Build')
@@ -7290,7 +7606,7 @@ Incomplete tasks: ${JSON.stringify(failedTasks)}
 ${untestedTasks.length ? `Untested tasks (covers an AC, no test file returned): ${JSON.stringify(untestedTasks)}. Check each one's criteria against the code and report a gap for any criterion with no test.\n` : ''}${ownerSteps.length ? `Owner steps (the owner does these by hand; not gaps): ${JSON.stringify(ownerSteps.map((o) => o.id))}\n` : ''}Gate status: ${gates.allPassed ? 'green' : 'NOT green'}
 ${priorGaps.length ? `Gaps raised in earlier rounds, already tasks in tasks.md: ${JSON.stringify(priorGaps.map((g) => `${g.id}. ${g.title}`))}. Do not report one of them again under a new title; report only work that is still missing.\n` : ''}${awaitingOwner ? `Out of scope: tasks ${ownerCut.join(', ')} wait for the owner gate "${awaitingOwner}". Do not report their work as gaps.\n` : ''}Never add a gap titled "Gate:" and never write a "Gate:" task: only the owner adds an owner gate.\n${manualTasks.length ? `Manual tasks ${manualTasks.map((t) => t.id).join(', ')} are a person's steps for the manual test plan; do not report them as gaps.\n` : ''}
 Read the changed code and its tests. For every AC: is it implemented AND covered by a test (or a manual-test step)? For every MNC: is there a guard proving the behavior is unchanged? For every NFR: is the requirement met and proven by a test or a recorded measurement against its target? For every task: is its Verify criterion actually met? Anything missing, half-done, or untested is a gap.
-Report only concrete gaps grounded in the code (not style preferences, not scope creep beyond the spec). Each gap: title, reason (what is missing, with file evidence), stack, files, approach, verify, covers (AC/MNC/NFR ids), and kind: "manual" when only a person or a live external system can check it (a real device, a real third-party account, production data), otherwise "code".
+Report only concrete gaps grounded in the code (not style preferences, not scope creep beyond the spec). Each gap: title, reason (what is missing, with file evidence), stack${repos.length > 1 ? ` (one of ${repos.map(labelFor).join(', ')})` : ''}, files, approach, verify, covers (AC/MNC/NFR ids), and kind: "manual" when only a person or a live external system can check it (a real device, a real third-party account, production data), otherwise "code".
 ${specFolder ? `If there are gaps, ${awaitingOwner ? `insert them in ${specFolder}/tasks.md directly above the line "- [ ] ${ownerGateId}. ${awaitingOwner}" (never below it: nothing after an unchecked gate can be built)` : `append them to ${specFolder}/tasks.md`} under a "## Phase: Gaps (converge round ${convergeRound})" heading, numbering from ${nextId} in the order you return them: a code gap as "- [ ] N. {title} ({stack})" with "Covers:" and a "**Verify**:" subitem, a manual gap as "- [ ] N. Manual: {title}" with a "Covers:" subitem; set appended=true. Change nothing else. Return each "- [ ] N. ..." task line you wrote, verbatim, in insertedLines; never return the text of tasks.md.` : 'There is no tasks.md to append to; just return the gaps.'}
 List in covered the AC/MNC/NFR ids that are fully implemented and tested.`,
     { phase: 'Converge', label: `converge:r${convergeRound}`, schema: specFolder ? CONVERGE_WRITE_SCHEMA : CONVERGE_SCHEMA, ...MODELS.converge }
@@ -7320,7 +7636,7 @@ List in covered the AC/MNC/NFR ids that are fully implemented and tested.`,
   })
   if (specFolder && writtenGates.length) {
     tasks = tasks.concat(gaps)
-    remainingGaps = gaps
+    remainingGaps = remainingGaps.concat(gaps)
     convergeStop = 'stranded'
     convergeFailed = true
     log(`Converge round ${convergeRound}: the auditor wrote owner gate line(s) ${writtenGates.map((l) => `"${l}"`).join(', ')} to tasks.md; only the owner adds a gate. Fix: delete them from tasks.md and re-run`)
@@ -7328,7 +7644,7 @@ List in covered the AC/MNC/NFR ids that are fully implemented and tested.`,
   }
   if (specFolder && gaps.length && !insertedLines) {
     tasks = tasks.concat(gaps)
-    remainingGaps = gaps
+    remainingGaps = remainingGaps.concat(gaps)
     convergeStop = 'stranded'
     log(`Converge round ${convergeRound}: gap task(s) ${gaps.map((g) => g.id).join(', ')} were not built: the converge agent did not report the lines it wrote. Check tasks.md and re-run.`)
     break
@@ -7345,7 +7661,7 @@ List in covered the AC/MNC/NFR ids that are fully implemented and tested.`,
     const placed = strandedGaps(afterEdit.join('\n'), gaps)
     if (placed.stranded.length) {
       tasks = tasks.concat(gaps)
-      remainingGaps = gaps
+      remainingGaps = remainingGaps.concat(gaps)
       convergeStop = 'stranded'
       log(`Converge round ${convergeRound}: gap task(s) ${placed.stranded.join(', ')} are not buildable in tasks.md (${placed.reason}); none were built. ${placed.fix}`)
       break
@@ -7353,7 +7669,15 @@ List in covered the AC/MNC/NFR ids that are fully implemented and tested.`,
     specTaskLines = afterEdit
   }
   tasks = tasks.concat(gaps)
-  pending = gaps
+  // A gap that fits no single repo is left for the owner; the others are built.
+  const lostGaps = gaps.map((g) => ({ ...g, route: repoForTask(g) })).filter((g) => !g.route.repo).map(({ route, ...g }) => ({ ...g, reason: routeProblem(g, route.reason) }))
+  lostGaps.forEach((g) => log(`Converge round ${convergeRound}: not built: ${g.reason}`))
+  remainingGaps = remainingGaps.concat(lostGaps)
+  pending = gaps.filter((g) => !lostGaps.some((l) => l.id === g.id))
+  if (!pending.length) {
+    convergeStop = 'stranded'
+    break
+  }
   if (convergeRound >= CONVERGE_ROUNDS) {
     convergeStop = 'cap'
     log(`Converge round ${convergeRound}: ${gaps.length} gap task(s) appended — building them once, with no further audit`)
@@ -7366,7 +7690,7 @@ if (convergeStop === 'cap') {
   const builtIds = new Set(built.map((b) => b.id))
   last.builtNotReaudited = last.gaps.filter((g) => builtIds.has(g.id)).map((g) => g.id)
   const ownerIds = new Set(ownerSteps.map((o) => o.id))
-  last.failed = last.gaps.filter((g) => !builtIds.has(g.id) && !ownerIds.has(g.id)).map((g) => g.id)
+  last.failed = last.gaps.filter((g) => !builtIds.has(g.id) && !ownerIds.has(g.id) && !remainingGaps.some((l) => l.id === g.id)).map((g) => g.id)
   log(`Converge: round ${convergeRound} gap task(s) ${last.builtNotReaudited.join(', ') || 'none'} built, not re-audited${last.failed.length ? `; ${last.failed.join(', ')} failed to build` : ''}`)
 }
 log(`Converge: stopped (${convergeStop}) after ${convergeRound} round(s)`)
@@ -7374,69 +7698,12 @@ const convergeResult = { rounds: convergeRound, stopReason: convergeStop, log: c
 // A run that built nothing is partial even when every task is an owner step: no code changed to ship.
 const partialBuild = built.length + ownerSteps.length !== tasks.length - remainingGaps.length || (tasks.length > 0 && built.length === 0)
 
-// --- Visual (Playwright MCP; only when UI changed) ----------------------
-phase('Visual')
-costSnapshot('Visual')
 await refreshChanged()
+await gateNewlyTouched()
 const allChanged = Array.from(new Set(repos.flatMap((r) => {
   const prefix = normalRepoPath(r.path) === '.' ? '' : `${normalRepoPath(r.path)}/`
   return changedIn(r).map((f) => prefix + f)
 })))
-const uiChanged = allChanged.filter((f) => /\.(tsx|jsx|html?|s?css|less)$/.test(f))
-let visual = null
-let visualRecheck = null
-if (!uiChanged.length) {
-  log('Visual: skipped — no UI files changed.')
-} else {
-  const visualPass = (front, url, files, opts) => runAgent(
-    `Run visual tests on the running app with the browser tools described at the end of this prompt (Playwright MCP first). Check each changed page at desktop (1440px) and mobile (390px) widths with browser_resize. Catch theming, UI, UX, responsive, and contrast regressions a unit test cannot.
-${front ? `Frontend repo: ${front.role} (${front.stack}) at "${front.path}".` : ''}
-Changed UI files: ${files.join(', ')}
-App URL: ${appUrlLine(url)}
-
-1. Confirm a dev server is reachable at the URL (try ports 3000/5173/8000). If nothing is reachable, return ran=false with details "${NO_APP_URL}" — do NOT fabricate findings.
-2. Open a tab (tabs_create_mcp) and navigate to the affected page(s).
-3. Screenshot + inspect: theme correctness (light AND dark), hierarchy, spacing/alignment, broken layout, overflow, UX problems (unreachable controls, missing focus states, illegible text).
-4. Resize to ~375px / ~768px / ~1440px and check responsive behavior.
-5. Check text/background contrast against WCAG AA.
-Do NOT trigger native alert/confirm/prompt dialogs — they freeze the extension. Report concrete findings only, each with area + severity.`,
-    { phase: 'Visual', schema: VISUAL_SCHEMA, ...opts, ...MODELS.review }
-  )
-  if (frontends.targets.length > 1) {
-    // Only frontends with changed UI get a pass; the passes share one browser, so they run one at a time.
-    const split = frontendChanges(frontends.targets, uiChanged, repos)
-    const checked = split.filter((t) => t.files.length)
-    const unchanged = split.filter((t) => !t.files.length)
-    unchanged.forEach((t) => log(`Visual: ${t.repo.path} skipped — no UI files changed in that repo.`))
-    const passes = await sequentialPasses(checked, (t) => visualPass(t.repo, t.url, t.files, { label: `visual:${t.repo.path}` }))
-    const withRepo = (found, list) => found.flatMap((v, i) => ((v && v.ran && v.findings) || []).map((f) => ({ ...f, repoPath: list[i].repo.path, description: `[${list[i].repo.path}] ${f.description}` })))
-    // Only frontends with a claimed fix are checked again; a frontend whose pass did not run covers nothing.
-    visualRecheck = async (repoPaths) => {
-      const targets = checked.filter((t) => repoPaths.includes(t.repo.path))
-      const again = await sequentialPasses(targets, (t) => visualPass(t.repo, t.url, t.files, { label: `visual:${t.repo.path}:recheck` }))
-      const ranPaths = targets.filter((t, i) => again[i] && again[i].ran).map((t) => t.repo.path)
-      return ranPaths.length ? { findings: withRepo(again, targets), covers: (repoPath) => ranPaths.includes(repoPath) } : null
-    }
-    visual = {
-      ran: passes.some((v) => v && v.ran),
-      findings: withRepo(passes, checked),
-      passes: checked.map((t, i) => ({ repo: t.repo.path, url: t.url, ran: !!(passes[i] && passes[i].ran) }))
-        .concat(unchanged.map((t) => ({ repo: t.repo.path, url: t.url, ran: false, status: 'skip', reason: 'no UI files changed in this repo' }))),
-    }
-  } else {
-    visual = await visualPass(frontendRepo, devUrl, uiChanged, {})
-    visualRecheck = async () => {
-      const again = await visualPass(frontendRepo, devUrl, uiChanged, { label: 'visual:recheck' })
-      return again && again.ran ? { findings: (again.findings || []).map((f) => ({ ...f, repoPath: frontendRepo && frontendRepo.path })), covers: () => true } : null
-    }
-  }
-  if (visual && visual.ran) log(`Visual: ${(visual.findings || []).length} finding(s)`)
-  else if (visual) {
-    visual = skipResult(NO_APP_URL)
-    log(`Visual: ${NO_APP_URL} — skipped.`)
-  } else log('Visual: could not run — skipped.')
-}
-const visualFindings = (visual && visual.findings) || []
 
 // --- Review (dimensions, each finding adversarially verified) ------------
 phase('Review')
@@ -7457,7 +7724,7 @@ const DIMENSIONS = [
 if (ruleSet.length) {
   DIMENSIONS.push({
     key: 'business-rules',
-    prompt: `whether the changed code enforces each business rule below. Return one verdict per rule id: enforced, violated or not-applicable, with the file and an integer line that show it (a violated rule names the code that breaks it). Rules: ${ruleSet.map((r) => `${r.id}: ${r.text}`).join('; ')}`,
+    prompt: `whether the changed code enforces each business rule below. Return one verdict per rule id: enforced, violated or not-applicable, with the file and an integer line that show it (a violated rule names the code that breaks it and gives trigger, wrongResult and whyUnguarded). Rules: ${ruleSet.map((r) => `${r.id}: ${r.text}`).join('; ')}`,
   })
 }
 // A quick run of an XS or S spec reviews correctness and security once, plus business rules when a rule set exists.
@@ -7502,6 +7769,9 @@ const reviewRun = await reviewDiff({
         file: v.file,
         line: v.line,
         description: v.description || `${v.id} is not enforced by the changed code`,
+        trigger: v.trigger,
+        wrongResult: v.wrongResult,
+        whyUnguarded: v.whyUnguarded,
       }))]
     }
     if (dim.key === 'design') {
@@ -7521,18 +7791,13 @@ const unavailableDimensions = reviewRun.unavailable
 const riskFileCount = reviewRun.deep.files
 const deepUnavailable = reviewRun.deep.unavailable
 if (!riskFileCount) log('Security: deep pass skipped — no risk area touched.')
-const confirmedReview = reviewRun.confirmed
-log(`Review: ${confirmedReview.length} confirmed finding(s)`)
-// A critical or major visual finding is observed in the running app, so it needs no vote to enter the Fix list.
-const visualBlockers = visualFindings
-  .filter(isBlockingFinding)
-  .map((f, i) => ({ id: `V${i + 1}`, dimension: 'visual', severity: f.severity, title: `${f.area}: ${f.description}`.slice(0, 120), description: f.description, repoPath: f.repoPath || (frontendRepo && frontendRepo.path), area: f.area, confirmed: true }))
-const confirmed = [...confirmedReview, ...visualBlockers]
+const confirmed = reviewRun.confirmed
+log(`Review: ${confirmed.length} confirmed finding(s)`)
 // Findings no verifier answered for stay open: a critical or major one blocks, a minor one is only listed.
 const unverifiedFindings = reviewRun.unverified
 if (unverifiedFindings.length) log(`Review: ${unverifiedFindings.length} finding(s) could not be verified`)
 
-// --- Fix: confirmed critical, major and trivial minor findings, re-gated and re-verified ---
+// --- Fix: confirmed critical, major and trivial minor findings, re-gated; the critical and major ones re-checked ---
 // Review is not re-run: a defect a fix introduces is caught by the gates, the test gates and Acceptance.
 // Nothing is committed; the user commits on the feature branch.
 phase('Fix')
@@ -7557,9 +7822,10 @@ function findingFile(f, repo) {
   return file.startsWith(prefix) ? file.slice(prefix.length) : file
 }
 const fixedIds = []
+// Minor findings an agent reported fixed: green gates settle them, no agent looks again.
+const notRechecked = []
 let openFindings = confirmed.filter(isFixableFinding)
 let fixRound = 0
-const visualClaimed = new Set()
 let fixStop = openFindings.length ? null : 'clean'
 const citedFor = (repo) => openFindings.filter((f) => f.file && repoForFinding(f) === repo).map((f) => findingFile(f, repo))
 const findingLine = (f) => `- ${f.id} [${f.severity}] ${f.file || '?'}${f.line ? `:${f.line}` : ''} — ${f.title}${f.description ? `: ${f.description}` : ''}${(f.reasons || []).length ? `\n  Verifier reasons: ${f.reasons.join(' | ')}` : ''}`
@@ -7592,33 +7858,19 @@ ${mustNotChange.length ? `Must NOT change (keep identical; do not edit their gua
     for (const id of reply.fixed || []) if (ids.has(id)) reported.add(id)
   })
   gates = await gatesUntilGreen(citedFor)
-  // A visual finding is settled by a second browser pass after the loop, not by code-reading votes.
-  openFindings.filter((f) => f.dimension === 'visual' && reported.has(f.id)).forEach((f) => visualClaimed.add(f.id))
-  const recheck = openFindings.filter((f) => reported.has(f.id) && f.dimension !== 'visual')
+  const claimed = openFindings.filter((f) => reported.has(f.id))
+  const recheck = claimed.filter(isBlockingFinding)
   const verdicts = await parallel(recheck.map((f) => () => verifyFinding(f, DIMENSIONS.find((d) => d.key === f.dimension) || { key: f.dimension || 'review' }, 'Fix')))
-  const resolved = recheck.filter((f, i) => verdicts[i] && verdicts[i].refuted).map((f) => f.id)
+  const settled = gates && gates.allPassed ? claimed.filter((f) => !isBlockingFinding(f)).map((f) => f.id) : []
+  notRechecked.push(...settled)
+  const resolved = [...recheck.filter((f, i) => verdicts[i] && verdicts[i].refuted).map((f) => f.id), ...settled]
   fixedIds.push(...resolved)
-  openFindings = openFindings.filter((f) => !resolved.includes(f.id) && !visualClaimed.has(f.id))
+  openFindings = openFindings.filter((f) => !resolved.includes(f.id))
   fixStop = fixStopAfterRound({ greenBefore, greenAfter: !!(gates && gates.allPassed), open: openFindings.length, resolved: resolved.length, rounds: fixRound })
   if (RUN_COST.cap.refused > refusedBeforeFix && fixStop !== 'clean') fixStop = 'agent-cap'
 }
-if (visualClaimed.size && visualRecheck) {
-  if (fixStop === 'budget' || (budget.total > 0 && budget.remaining() < 100_000)) {
-    log('Visual re-check: skipped, budget low — visual findings stay unresolved.')
-  } else {
-    // The claimed repos' frontends are checked again; a critical or major finding reported again (same repo and area) keeps the claim open.
-    const claimed = confirmed.filter((f) => visualClaimed.has(f.id))
-    const again = await visualRecheck([...new Set(claimed.map((f) => f.repoPath))])
-    if (again) {
-      const blockingAgain = again.findings.filter(isBlockingFinding)
-      const stillThere = (f) => blockingAgain.some((g) => g.repoPath === f.repoPath && g.area === f.area)
-      for (const f of claimed) if (again.covers(f.repoPath) && !stillThere(f)) fixedIds.push(f.id)
-      log(`Visual re-check: ${again.findings.length} finding(s)`)
-    } else log('Visual re-check: could not run — visual findings stay unresolved.')
-  }
-}
 const unresolved = confirmed.filter((f) => !fixedIds.includes(f.id))
-const fixResult = { rounds: fixRound, stopReason: fixStop, fixed: fixedIds, remaining: unresolved.map((f) => f.id) }
+const fixResult = { rounds: fixRound, stopReason: fixStop, fixed: fixedIds, notRechecked, remaining: unresolved.map((f) => f.id) }
 log(`Fix: stopped (${fixStop}) after ${fixRound} round(s); fixed ${fixedIds.join(', ') || 'none'}; remaining ${fixResult.remaining.join(', ') || 'none'}`)
 
 // --- Acceptance: trace the ORIGINAL reported scenario end-to-end ----------
@@ -7626,15 +7878,33 @@ log(`Fix: stopped (${fixStop}) after ${fixRound} round(s); fixed ${fixedIds.join
 // can be green while the reported problem (a 404, a dead link) is untouched.
 phase('Acceptance')
 costSnapshot('Acceptance')
+holdAgentReserve(false)
 let acceptance = null
+let visual = null
+// Read after Fix, so a UI file that only a Fix round changed is looked at too.
+const uiGroups = repos.map((r) => {
+  const prefix = normalRepoPath(r.path) === '.' ? '' : `${normalRepoPath(r.path)}/`
+  return { repo: r, files: uiFilesOf(r.stack, changedIn(r)).map((f) => prefix + f) }
+}).filter((g) => g.files.length)
+const uiChanged = uiGroups.flatMap((g) => g.files)
+const designs = Array.from(new Set(lookTasks.flatMap(designOf)))
+const hasReference = designs.length > 0 || beforePictures.length > 0 || resumedBuild
 if (!built.length) {
   log('Acceptance: skipped — nothing was built.')
 } else {
-  const acceptancePass = (pass, opts) => runAgent(
+  const referenceText = () => (hasReference
+    ? `Compare the look of each page with its reference: the design when one shows the page, otherwise its picture from before the build, at the same width and theme. A difference the tasks and criteria above did not ask for is a finding (area unrequested-change), and so is a departure from the design (area design-mismatch): critical or major when a user would notice it as broken or wrong, else minor. Ignore differences in data, dates and animation. Set compared.with to design, before or none (with the reason) for each page.${designs.length ? `\n  Designs: ${designs.join(', ')}` : ''}${beforePictures.length ? `\n  Pictures from before the build: ${beforePictures.map((p) => `${p.file} (${JSON.stringify(String(p.page).slice(0, 120))})`).join(', ')}` : ''}${resumedBuild ? `\n  An earlier run of this spec may have left pictures from before the build in ${pictureDir}/; use them when they are there.` : ''}`
+    : 'There is no design and no picture from before the build. Set compared.with to none for each page.')
+  const ownerOf = (f, groups, fallback) => {
+    const named = f.repo && groups.find((g) => normalRepoPath(g.repo.path) === normalRepoPath(f.repo))
+    return named ? named.repo.path : fallback
+  }
+  const walkSchema = (groups) => (groups.length ? { ...ACCEPTANCE_SCHEMA, required: [...ACCEPTANCE_SCHEMA.required, 'visual'], properties: { ...ACCEPTANCE_SCHEMA.properties, visual: VISUAL_SCHEMA } } : ACCEPTANCE_SCHEMA)
+  const acceptancePass = (pass, url, groups, opts) => runAgent(
     `Verify the ORIGINAL reported scenario now actually works end-to-end against the code as it stands. Do NOT trust that passing unit tests mean the user-facing problem is fixed — trace the real journey.
 Feature / reported problem: ${feature || specLabel}
 Repos: ${JSON.stringify(repos.map((r) => ({ role: r.role, stack: r.stack, path: r.path, tracked: r.tracked })))}
-${pass ? `Frontends: ${frontendPasses}. This pass covers only ${pass.repo.path} (${pass.repo.stack}) at ${appUrlLine(pass.url)}: walk the journey in the browser through that frontend; each other frontend gets its own pass.\n` : ''}Entry points: ${(userJourney && userJourney.entryPoints || []).join(', ') || '(derive from the feature description)'}
+${pass ? `Frontends: ${frontendPasses}. This pass covers only ${pass.repo.path} (${pass.repo.stack}) at ${appUrlLine(pass.url)}: walk the journey in the browser through that frontend; each other touched frontend gets its own pass.\n` : `App URL: ${appUrlLine(url)}\n`}Entry points: ${(userJourney && userJourney.entryPoints || []).join(', ') || '(derive from the feature description)'}
 Expected end state: ${(userJourney && userJourney.expectedEndState) || '(the reported problem no longer occurs)'}
 Broken links flagged at investigation: ${brokenLinks.map((b) => b.target).join(', ') || 'none'}
 Acceptance criteria: ${JSON.stringify(acceptanceCriteria)}
@@ -7642,16 +7912,57 @@ Must NOT change: ${JSON.stringify(mustNotChange)}
 Quality attributes: ${JSON.stringify(nfrs)}${rulesNote()}
 Changed files: ${allChanged.join(', ') || '(inspect git diff)'}
 
-Walk the journey as a real request/user would: from each entry point, follow every hop (route → controller → service → response, or page → redirect → target page) to the expected end state. For each hop record step, expected, actual, ok. A redirect or link whose TARGET does not exist/resolve is ok=false and goes in brokenLinks. Also add one step per acceptance criterion (does the code satisfy it?) one per Must NOT change item (is that behavior still identical? compare against git history for the touched paths), and one per quality attribute (does the code meet it, and which test or measurement shows it?). Set resolved=true ONLY if the full journey reaches the expected end state with no broken hop, every AC and NFR holds, and no MNC behavior changed. If a repo is untracked WIP, say so in reason — it is not a verified deploy target. Uncommitted changes in a changed repo are expected (this workflow commits nothing); they are not WIP.`,
-    { phase: 'Acceptance', schema: ACCEPTANCE_SCHEMA, ...MODELS.acceptance, ...opts }
+Walk the journey as a real request/user would: from each entry point, follow every hop (route → controller → service → response, or page → redirect → target page) to the expected end state. For each hop record step, expected, actual, ok. A redirect or link whose TARGET does not exist/resolve is ok=false and goes in brokenLinks. Also add one step per acceptance criterion (does the code satisfy it?) one per Must NOT change item (is that behavior still identical? compare against git history for the touched paths), and one per quality attribute (does the code meet it, and which test or measurement shows it?). Set resolved=true ONLY if the full journey reaches the expected end state with no broken hop, every AC and NFR holds, and no MNC behavior changed. If a repo is untracked WIP, say so in reason — it is not a verified deploy target. Uncommitted changes in a changed repo are expected (this workflow commits nothing); they are not WIP.${groups.length ? `
+
+In the same walk do the visual checks a unit test cannot, on each page these changed UI files affect: ${groups.length === 1 ? `${groups[0].files.join(', ')}.\nThe pages are in ${lookAddress(groups[0].repo, groups[0].url)}.` : groups.map((g) => `\n- ${lookAddress(g.repo, g.url)}: ${g.files.join(', ')}`).join('')}
+- Look at each page at desktop (1440px) and mobile (390px) width with browser_resize, in light and dark theme where the app has both.
+- Check theme, hierarchy, spacing, broken layout, overflow, unreachable controls, missing focus states, illegible text, and text contrast against WCAG AA.
+- Do not trigger native alert, confirm or prompt dialogs: they freeze the browser.
+- ${referenceText()}
+Return them in visual: ran=true with concrete findings only, each with area, severity, description${groups.length > 1 ? ' and repo (the path of the repo that owns the page)' : ''}, and compared with one row per page. An empty findings list is a valid answer. When no app is reachable, return ran=false and no findings. Visual findings never change resolved.` : ''}`,
+    { phase: 'Acceptance', schema: walkSchema(groups), ...MODELS.acceptance, ...opts }
   )
-  if (frontends.targets.length > 1) {
-    // One pass per frontend, one at a time (they share one browser); a frontend with no changed files gets a lighter model.
-    const split = frontendChanges(frontends.targets, allChanged, repos)
-    const results = await sequentialPasses(split, (t) => acceptancePass(t, { label: `acceptance:${t.repo.path}`, ...(t.files.length ? {} : MODELS.acceptanceUnchanged) }))
-    acceptance = mergeAcceptancePasses(split, results)
+  const touched = touchedRepos()
+  const targets = frontendChanges(frontends.targets, uiChanged, repos).filter((t) => touched.includes(t.repo))
+  if (frontends.targets.length > 1 && targets.length) {
+    // One walk per touched frontend, one at a time: they share one browser.
+    // Pages another repo serves itself have no pass of their own; the first pass looks at them.
+    const elsewhere = uiGroups.filter((g) => !targets.some((t) => t.repo === g.repo))
+    const groupsOf = (t) => [...(t.files.length ? [{ repo: t.repo, url: t.url, files: t.files }] : []), ...(t === targets[0] ? elsewhere : [])]
+    const results = await sequentialPasses(targets, (t) => acceptancePass(t, t.url, groupsOf(t), { label: `acceptance:${t.repo.path}` }))
+    acceptance = mergeAcceptancePasses(targets, results)
+    const looked = targets.map((t, i) => ({ target: t, groups: groupsOf(t), result: groupsOf(t).length ? (results[i] && results[i].visual) || null : { ran: false, findings: [] } }))
+    visual = looked.some((x) => !x.result) ? null : {
+      ran: looked.some((x) => x.result.ran),
+      compared: looked.flatMap((x) => (x.result.ran && x.result.compared) || []),
+      findings: looked.flatMap((x) => ((x.result.ran && x.result.findings) || []).map((f) => {
+        const repoPath = ownerOf(f, x.groups, x.target.repo.path)
+        return { ...f, repoPath, description: `[${repoPath}] ${f.description}` }
+      })),
+      passes: looked.map((x) => ({ repo: x.target.repo.path, url: x.target.url, ran: x.result.ran === true, ...(x.groups.length ? {} : { status: 'skip', reason: 'no UI files changed in this repo' }) })),
+    }
   } else {
-    acceptance = await acceptancePass(null, {})
+    // A run that touched no frontend is walked at the address of the repos it did touch.
+    const others = repos.filter((r) => !isFrontendRepo(r))
+    const url = targets.length || !others.length ? devUrl : resolveDevUrl(devUrlHint, others)
+    // The run's url serves the frontend, or the only repo with UI files; any other repo has its own address.
+    const main = targets.length ? targets[0].repo : uiGroups.length === 1 ? uiGroups[0].repo : null
+    const groups = uiGroups.map((g) => (g.repo === main ? { ...g, url } : g))
+    acceptance = await acceptancePass(null, url, groups, {})
+    const looked = acceptance && acceptance.visual
+    visual = looked ? { ...looked, findings: ((looked.ran && looked.findings) || []).map((f) => {
+      const repoPath = ownerOf(f, groups, main ? main.path : undefined)
+      return { ...f, ...(repoPath ? { repoPath } : {}) }
+    }) } : null
+  }
+  if (!uiChanged.length) {
+    visual = null
+    log('Visual: skipped — no UI files changed.')
+  } else if (!visual) log('Visual: the walk returned no visual checks')
+  else if (visual.ran) log(`Visual: ${visual.findings.length} finding(s)`)
+  else {
+    visual = skipResult(NO_APP_URL)
+    log(`Visual: ${NO_APP_URL} — skipped.`)
   }
   if (acceptance) {
     log(`Acceptance: ${acceptance.resolved ? 'RESOLVED' : 'NOT resolved'}${(acceptance.brokenLinks || []).length ? ` — broken: ${acceptance.brokenLinks.join(', ')}` : ''}`)
@@ -7659,6 +7970,22 @@ Walk the journey as a real request/user would: from each entry point, follow eve
     log('Acceptance: did not return — not verified')
   }
 }
+
+const visualFindings = (visual && visual.findings) || []
+/** What the look could not be compared with, for the ledger and the report; '' when every page had a reference. */
+const missingReference = (() => {
+  if (!visual || !visual.ran) return ''
+  if (!hasReference) return `no reference to compare with (no design; ${noPictureReason})`
+  const rows = visual.compared || []
+  if (!rows.length) return 'no reference to compare with was reported by the walk'
+  const bare = rows.filter((c) => c.with === 'none')
+  return bare.length ? `no reference to compare with for ${bare.map((c) => `${c.page}${c.reason ? ` (${c.reason})` : ''}`).join(', ').slice(0, 400)}` : ''
+})()
+if (missingReference) log(`Visual: ${missingReference}`)
+// Seen in the running app after the last Fix round, so a critical or major one needs no check: it holds the verdict and becomes a task.
+const visualBlockers = visualFindings
+  .filter(isBlockingFinding)
+  .map((f, i) => ({ id: `V${i + 1}`, dimension: 'visual', severity: f.severity, title: `${f.area}: ${f.description}`.slice(0, 120), description: f.description, repoPath: f.repoPath, area: f.area, confirmed: true }))
 
 // Browser acceptance as a regression test: the journey just traced becomes an
 // E2E spec traced to the AC ids, so it is re-checked on every later run. Every
@@ -7704,7 +8031,7 @@ const acceptanceResolved = !!(acceptance && acceptance.resolved) && !e2eFailed
 // --- Test integrity: covers every test-file change the run makes, Acceptance and E2E included ---------
 const builtTaskIds = new Set(built.map((b) => b.id))
 const builtTasks = tasks.filter((t) => builtTaskIds.has(t.id))
-const testIntegrityResults = await checkTestIntegrity(repos, baseRevisions, {
+const testIntegrityResults = await checkTestIntegrity(touchedRepos(), baseRevisions, {
   roots: callerRoots(repoHints),
   rulesFor: (repo) => extrasFor(repo.stack).testIntegrity,
   named: (file) => namedByTask(builtTasks, file),
@@ -7718,6 +8045,7 @@ testIntegrityResults.forEach((r) => log(`Test integrity: ${r.role} ${r.status}${
 // which includes what gate-fix agents changed without reporting it. A repo without a snapshot falls back
 // to the files agents reported.
 await refreshChanged()
+await gateNewlyTouched()
 const lateHashes = await hashChanged(repos, baseRevisions, changedIn, {
   roots: callerRoots(repoHints),
   run: (prompt) => runAgent(prompt, { phase: 'Acceptance', label: 'late-hashes', schema: HASHED_SCHEMA, ...MODELS.prepare }),
@@ -7738,6 +8066,7 @@ const lateDims = DIMENSIONS.filter((d) => d.key === 'correctness' || d.key === '
 const lateUnavailable = []
 let lateFindings = []
 let lateUnverified = []
+let loweredFindings = reviewRun.lowered
 if (lateScope.length && !quickSmall) {
   log(`Second review: ${lateScope.reduce((n, x) => n + x.files.length, 0)} file(s) changed after Review`)
   const lateReviewed = await pipeline(
@@ -7749,7 +8078,7 @@ Read the diff from git, per repo, and limit the review to these files:
 ${reviewDiffLines(lateScope.map((x) => x.repo), baseRevisions, changedIn, (r) => (lateScope.find((x) => x.repo === r) || {}).files)}
 Files changed after the first review:
 ${lateScope.map((x) => `- ${x.repo.path}: ${x.files.join(', ')}`).join('\n')}
-Question every pattern; report concrete findings only, with file and line where possible. ${EXCERPT_RULE}${d.key === 'security' ? `\n${securityReviewText(repos)}` : ''}`,
+Question every pattern; report concrete findings only, with file and line where possible. ${PROOF_RULE} ${EXCERPT_RULE}${d.key === 'security' ? `\n${securityReviewText(repos)}` : ''}`,
         { label: `review-late:${d.key}`, phase: 'Acceptance', schema: FINDINGS_SCHEMA, ...(d.key === 'security' ? { agentType: SECURITY_AGENT } : {}), ...MODELS.review }
       ),
     (review, dim) => {
@@ -7764,11 +8093,12 @@ Question every pattern; report concrete findings only, with file and line where 
         if (located.length < findings.length) log(`Review: dropped ${findings.length - located.length} tests finding(s) without a file and line`)
         findings = located
       }
-      const { kept, skipped } = capFindings(findings)
+      const { kept, skipped } = capFindings(lowerUnproven(findings))
       return parallel(kept.map((f) => () => verifyFinding(f, dim).then((v) => ({ ...f, dimension: dim.key, ...v })))).then((checked) => [...checked, ...capSkipped(skipped, dim.key)])
     }
   )
   const lateAll = lateReviewed.flat().filter(Boolean)
+  loweredFindings = [...loweredFindings, ...loweredList(lateAll)]
   lateFindings = lateAll.filter((f) => f.confirmed).map((f, i) => ({ id: `L${i + 1}`, ...f }))
   lateUnverified = lateAll.filter((f) => f.unverified).map((f, i) => ({ id: `LU${i + 1}`, ...f }))
   log(`Second review: ${lateFindings.length} confirmed finding(s)`)
@@ -7781,7 +8111,7 @@ phase('Docs')
 costSnapshot('Docs')
 let docs = null
 let docsEntryResult = null
-const criticalFindings = unresolved.filter((f) => f.severity === 'critical')
+const criticalFindings = [...unresolved, ...visualBlockers].filter((f) => f.severity === 'critical')
 if (!built.length) {
   log('Docs: skipped — nothing was built.')
 } else if (partialBuild) {
@@ -7864,7 +8194,7 @@ Rules: prefer updating existing docs; new docs only when nothing covers the area
 // Only an untrusted manifest that a detected repo uses blocks SHIP; the others are reported for information.
 const blockingManifests = blockingUntrusted(untrustedManifests, repos)
 const blockingUnverified = unverifiedFindings.filter(isBlockingFinding)
-const blockingFindings = [...unresolved.filter(isBlockingFinding), ...blockingUnverified]
+const blockingFindings = [...unresolved.filter(isBlockingFinding), ...visualBlockers, ...blockingUnverified]
 const shipFacts = {
   blockingManifests: blockingManifests.length,
   partialBuild,
@@ -7881,10 +8211,12 @@ const shipFacts = {
 }
 const visualEntry = !uiChanged.length
   ? assure('visual', 'skipped', 'no UI files changed')
+  : !built.length
+    ? assure('visual', 'skipped', 'nothing was built')
   : !visual
-    ? assure('visual', 'unavailable', 'the visual agent returned nothing')
+    ? assure('visual', 'unavailable', 'the walk returned no visual checks')
     : visual.ran
-    ? (visualBlockers.some((f) => unresolved.includes(f)) ? assure('visual', 'fail', 'critical or major visual finding(s) remain') : assure('visual', 'pass'))
+    ? (visualBlockers.length ? assure('visual', 'fail', `${visualBlockers.length} critical or major visual finding(s)${missingReference ? `; ${missingReference}` : ''}`) : assure('visual', 'pass', missingReference))
     : assure('visual', 'skipped', (visual && visual.details) || NO_APP_URL)
 const fixEntry = !confirmed.length
   ? assure('fix', 'skipped', 'no confirmed findings to fix')
@@ -7902,7 +8234,7 @@ const secondReviewEntry = quickSmall
 const securityReview = securityReviewResult({
   ran: !unavailableDimensions.includes('security'),
   deep: deepState(riskFileCount, deepUnavailable),
-  findings: [...confirmedReview, ...lateFindings].filter((f) => f.dimension === 'security').length,
+  findings: [...confirmed, ...lateFindings].filter((f) => f.dimension === 'security').length,
 })
 if (hostAborted()) return hostAbortResult({ failedTasks, notRun, assurance: trustLedger })
 let assurance = [
@@ -7980,12 +8312,12 @@ if (agentCapEntry()) {
 }
 // Findings still open on a run that cannot ship become code tasks, so a {spec} relaunch builds them.
 let findingsAppended = false
-const openForTasks = notShippable && specRef && specFolder && built.length > 0 ? [...unresolved, ...lateFindings] : []
+const openForTasks = notShippable && specRef && specFolder && built.length > 0 ? [...unresolved, ...visualBlockers, ...lateFindings] : []
 if (openForTasks.length) {
   const firstId = Math.max(specMaxTaskId, ...tasks.map((t) => t.id || 0), ...manualTasks.map((t) => t.id || 0)) + 1
   // Finding text comes from reviewers reading the diff: collapse it to one clipped line before it reaches a writer prompt.
   const oneLine = (v, max = 160) => String(v == null ? '' : v).replace(/`/g, '').replace(/\s+/g, ' ').trim().slice(0, max)
-  const taskTail = (f) => `Fix ${oneLine(f.id, 40)}: ${oneLine(f.title)} (${oneLine(repoForFinding(f).stack, 40)})`
+  const taskTail = (f) => `Fix ${oneLine(f.id, 40)}: ${oneLine(f.title)} (${oneLine(labelFor(repoForFinding(f)), 80)})`
   const known = new Set(specTaskLines.map((l) => (TASK_LINE.exec(l) || [])[3]).filter(Boolean).map((t) => t.trim()))
   const toWrite = openForTasks.filter((f) => !known.has(taskTail(f)))
   const computedLines = toWrite.map((f, i) => `- [ ] ${firstId + i}. ${taskTail(f)}`)
@@ -8107,8 +8439,8 @@ const reportRepo = specRepoPath || (primaryRepo && primaryRepo.path) || '.'
 // The spec folder name comes back from an agent, so it names the report file only when it is a plain file name.
 const reportSlug = (specName && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(specName) ? specName : '') || ticket || '<slug>'
 // The Report agent gets counts, ids and file paths; it reads a file itself when it needs more.
-const reportFindings = confirmed.map((f) => ({ id: f.id, severity: f.severity, dimension: f.dimension, file: f.file, line: f.line, title: f.title, status: fixedIds.includes(f.id) ? 'fixed' : 'remaining' }))
-const reportVisual = visual && { ran: visual.ran, status: visual.status, details: visual.details, findings: visualFindings.length, bySeverity: ['critical', 'major', 'minor'].map((sev) => `${sev}: ${visualFindings.filter((f) => f.severity === sev).length}`).join(', ') }
+const reportFindings = [...confirmed, ...visualBlockers].map((f) => ({ id: f.id, severity: f.severity, dimension: f.dimension, file: f.file, line: f.line, title: f.title, status: notRechecked.includes(f.id) ? 'fixed, not re-checked' : fixedIds.includes(f.id) ? 'fixed' : 'remaining' }))
+const reportVisual = visual && { ran: visual.ran, status: visual.status, details: visual.details, compared: visual.compared, findings: visualFindings.length, bySeverity: ['critical', 'major', 'minor'].map((sev) => `${sev}: ${visualFindings.filter((f) => f.severity === sev).length}`).join(', ') }
 const reportAcceptance = acceptance && { resolved: acceptance.resolved, steps: (acceptance.steps || []).length, failedSteps: (acceptance.steps || []).filter((x) => !x.ok).map((x) => x.step), brokenLinks: acceptance.brokenLinks || [] }
 const reportDocs = docs && { updated: docs.updatedDocs || [], created: docs.newDocs || [] }
 // What Close did and did not do, so the report names any requested change that was not made.
@@ -8120,27 +8452,27 @@ const closeReport = { ...close, notMade }
 const reportTestPlan = testPlan && { path: testPlan.path || null, steps: (testPlan.steps || []).length }
 const reportCost = costTable(costResult(RUN_COST))
 const report = await runAgent(
-  `Write a concise markdown ship report. Put the line "SDD Kit ${KIT_VERSION}" directly under the report title. Sections: Summary, Stack & repos (flag any untracked/WIP repo; name the branch each repo is on from Branches, and the branch it left when Prepare switched; add a "Stack overlay" line: ${stackOverlayLine(stackOverlay, untrustedManifests)}), Spec (id + folder), Investigation highlights (key files, risks, pieces already shipped), Tasks completed (note any incomplete: ${failedTasks.join(', ') || 'none'}), Owner steps (${ownerSteps.length ? 'list each task id, title and note: the owner does these by hand; they are not failures and do not lower the recommendation' : 'omit when there are none'}), Converge (rounds run and the stop reason; gap tasks appended per round; the last round's gaps built but not re-audited, and any that failed to build; manual gaps sent to the manual test plan; gaps left unbuilt), Quality gates per repo (pass/fail/skip/unreachable), Visual tests, Acceptance (did the ORIGINAL reported scenario resolve end-to-end? list any broken hop; the E2E regression test written, its AC ids, and whether it passed or could not run), Confirmed review findings (also list the Unverified findings, which were not verified, each with its reason ("review cap" means the per-dimension findings cap skipped it, otherwise no verifier answered); a critical or major one blocks SHIP; grouped by severity, by id, file:line and title, each marked fixed or remaining as in its status; remaining minor findings are listed and do not block SHIP), Fix (rounds run, the stop reason, the ids fixed and the ids remaining), Documentation updated, Close (what the Close step set; list each change in Close.notMade as not done, with the manual fix), Assumptions (${assumptions.length ? 'list each by task id; the owner confirms or rejects them' : 'omit when there are none'}), Manual test plan (where it was written + a one-line how-to-run), Cost (the per-phase table under Cost below, as given, plus a line "kit: ${KIT_VERSION}"; tokens: n/a means the transcript folder was not found, and the Report agent itself is not in it; ${tokenCostRule(specId)}), Assurance (the table under Assurance below, as given), Recommendation (one of SHIP / FIX-FIRST / BLOCKED; this run's recommendation is ${recommendationHint}, computed from the facts below: state it as is, with the reasons). End with a "Next" line: when the recommendation is SHIP, "Next: /open-pr --spec=${specName || '<spec id>'} --report=<reportPath>"; otherwise ${relaunchInfo.next ? `the Next line is exactly the text on the line after this sentence, quoted as is and never reworded:\n${relaunchInfo.next}` : 'the first fix to make'}.${trustNext ? ` An untrusted stack manifest means its gates did not run: the recommendation is BLOCKED and the Next line is exactly "${trustNext}"` : ''}
+  `Write a concise markdown ship report. Put the line "SDD Kit ${KIT_VERSION}" directly under the report title. Sections: Summary, Stack & repos (flag any untracked/WIP repo; name the branch each repo is on from Branches, and the branch it left when Prepare switched; add a "Stack overlay" line: ${stackOverlayLine(stackOverlay, untrustedManifests)}), Spec (id + folder), Investigation highlights (key files, risks, pieces already shipped), Tasks completed (note any incomplete: ${failedTasks.join(', ') || 'none'}), Owner steps (${ownerSteps.length ? 'list each task id, title and note: the owner does these by hand; they are not failures and do not lower the recommendation' : 'omit when there are none'}), Converge (rounds run and the stop reason; gap tasks appended per round; the last round's gaps built but not re-audited, and any that failed to build; manual gaps sent to the manual test plan; gaps left unbuilt), Quality gates per repo (pass/fail/skip/unreachable), Visual tests, Acceptance (did the ORIGINAL reported scenario resolve end-to-end? list any broken hop; the E2E regression test written, its AC ids, and whether it passed or could not run), Confirmed review findings (also list the Unverified findings, which were not verified, each with its reason ("review cap" means the per-dimension findings cap skipped it, otherwise no verifier answered); a critical or major one blocks SHIP; grouped by severity, by id, file:line and title, each marked with its status as given ("fixed, not re-checked" is a minor one that green gates settled); also list every one under Lowered findings, when given; remaining minor findings are listed and do not block SHIP), Fix (rounds run, the stop reason, the ids fixed and the ids remaining), Documentation updated, Close (what the Close step set; list each change in Close.notMade as not done, with the manual fix), Assumptions (${assumptions.length ? 'list each by task id; the owner confirms or rejects them' : 'omit when there are none'}), Manual test plan (where it was written + a one-line how-to-run), Cost (the per-phase table under Cost below, as given, plus a line "kit: ${KIT_VERSION}"; tokens: n/a means the transcript folder was not found, and the Report agent itself is not in it; ${tokenCostRule(specId)}), Assurance (the table under Assurance below, as given), Recommendation (one of SHIP / FIX-FIRST / BLOCKED; this run's recommendation is ${recommendationHint}, computed from the facts below: state it as is, with the reasons). End with a "Next" line: when the recommendation is SHIP, "Next: /open-pr --spec=${specName || '<spec id>'} --report=<reportPath>"; otherwise ${relaunchInfo.next ? `the Next line is exactly the text on the line after this sentence, quoted as is and never reworded:\n${relaunchInfo.next}` : 'the first fix to make'}.${trustNext ? ` An untrusted stack manifest means its gates did not run: the recommendation is BLOCKED and the Next line is exactly "${trustNext}"` : ''}
 Save the report: in the repo at "${reportRepo}", mkdir -p .ai/reports and write it to .ai/reports/ship-${reportSlug}-$(date +%Y%m%d-%H%M).md${reportSlug !== '<slug>' ? '' : ' (<slug> = 2-5 lowercase-hyphenated words naming the feature)'}, taking the timestamp from the shell, never inventing it. Lowercase filename, written as a human maintainer, no AI-marker comments. Write the file after every other section is final, so its modification time is later than the gate runs it records. Return reportPath (the path relative to the current directory, the same path the Next line names) and markdown (the full report).
 Feature: ${specLabel}
 Stack: ${JSON.stringify(repos.map((r) => ({ role: r.role, stack: r.stack, tracked: r.tracked })))}
 Repo warnings: ${JSON.stringify(repoWarnings)}
-Branches: ${JSON.stringify(branches)}
+${repoNotes.length ? `Repo notes (list them under Stack & repos; they do not hold the recommendation): ${JSON.stringify(repoNotes)}\n` : ''}${emptyRepos.length ? `Skipped repos (no files yet; name them once under Stack & repos): ${emptyRepos.map((r) => r.path).join(', ')}\n` : ''}Branches: ${JSON.stringify(branches)}
 Stack overlay: ${JSON.stringify({ ...stackOverlay, untrusted: untrustedManifests })}
 Profile: ${PROFILE} (name it in the report's Summary)
 ${settingsProblemsLine()}${settingsSourceLine(runConfig)} (name the source of each setting in the Stack & repos section)
 Spec: ${JSON.stringify({ specId, specFolder })}
 Build: ${built.length}/${tasks.length} (incomplete: ${JSON.stringify(failedTasks)})${ownerSteps.length ? `\nOwner steps: ${JSON.stringify(ownerSteps)}` : ''}${assumptions.length ? `\nAssumptions: ${JSON.stringify(assumptions)}` : ''}${untestedTasks.length ? `\nUntested tasks: ${JSON.stringify(untestedTasks)}` : ''}${awaitingOwner ? `\nAwaiting owner: ${awaitingOwner} (tasks ${ownerCut.join(', ')} not built; say so under Tasks completed, and give the resume call: ${resume}${resumeFileCopyNote('ship-feature')})` : ''}${relaunchInfo.next && !awaitingOwner && resumeFileCopyNote('ship-feature') ? `\nRelaunch call${resumeFileCopyNote('ship-feature')}: say this in the report body, never inside the Next line` : ''}${allowDraftUsed ? '\nSpec status: built without an approved spec (allowDraft); say so in the Spec section' : ''}${openForTasks.length ? `\nFinding tasks: ${findingsAppended ? `the ${openForTasks.length} open finding(s) were appended to ${specFolder}/tasks.md under "## Phase: Review findings"` : `NOT written to ${specFolder}/tasks.md; say the finding tasks were not written`}` : ''}${manualTasks.length ? `\nManual tasks: ${manualTasks.map((t) => `${t.id}. ${t.title}`).join('; ')} (not built and not incomplete; under Manual test plan, name the ids to tick after the steps pass)` : ''}
-Converge: ${JSON.stringify({ ...convergeResult, remainingGaps: remainingGaps.map((g) => `${g.id}. ${g.title}`) })}
+Converge: ${JSON.stringify({ ...convergeResult, remainingGaps: remainingGaps.map((g) => `${g.id}. ${g.title}: ${g.reason}`) })}
 Investigation: ${JSON.stringify({ relevantFiles: invFiles.slice(0, 12), risks: invRisks, existingImplementation: existingImpl })}
 Gates: ${JSON.stringify(gates.allGates.map((g) => (isSecurityGate(g, repos) ? { ...g, details: undefined } : g)))}
-${gateEnvironmentText ? gateEnvironmentText + '\n' : ''}Visual: ${JSON.stringify(reportVisual)}
+${gateEnvironmentText ? gateEnvironmentText + '\n' : ''}Visual: ${JSON.stringify(reportVisual)}${missingReference ? `\nVisual reference: ${missingReference}. Say this in the Visual section.` : ''}
 Acceptance: ${JSON.stringify(reportAcceptance)}
 E2E: ${JSON.stringify(e2e)}
 Confirmed findings: ${JSON.stringify(reportFindings)}
 Unverified findings: ${JSON.stringify(unverifiedFindings.map((f) => ({ id: f.id, severity: f.severity, file: f.file, line: f.line, title: f.title, reason: f.reason })))}
 Unverified second-review findings (the same rule): ${JSON.stringify(lateUnverified.map((f) => ({ id: f.id, severity: f.severity, file: f.file, line: f.line, title: f.title, reason: f.reason })))}
-Fix: ${JSON.stringify(fixResult)}
+${loweredLine(loweredFindings)}Fix: ${JSON.stringify(fixResult)}
 Docs: ${JSON.stringify(reportDocs)}
 Manual test plan: ${JSON.stringify(reportTestPlan)}
 Close: ${JSON.stringify(closeReport)}
@@ -8208,8 +8540,10 @@ return {
   converge: convergeResult,
   remainingGaps: remainingGaps.map((g) => ({ id: g.id, title: g.title, reason: g.reason })),
   gatesPassed: gates ? gates.allPassed : false,
+  visual,
   visualFindings,
-  confirmedFindings: confirmed,
+  confirmedFindings: [...confirmed, ...visualBlockers],
+  loweredFindings,
   unverifiedFindings,
   lateFindings,
   lateUnverified,
@@ -8224,6 +8558,8 @@ return {
   stackOverlay: { ...stackOverlay, untrusted: untrustedManifests },
   next: trustNext || relaunchInfo.next || (notShippable ? null : `/open-pr --spec=${specName || '<spec id>'}${reportPath ? ` --report=${reportPath}` : ''}`),
   repoWarnings,
+  repoNotes,
+  skippedRepos: emptyRepos.map((r) => r.path),
   brokenLinks,
   docsUpdated: docs ? docs.updatedDocs || [] : [],
   manualTestPlan: testPlan ? testPlan.path || testPlan : null,

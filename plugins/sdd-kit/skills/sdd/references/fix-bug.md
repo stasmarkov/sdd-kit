@@ -35,10 +35,11 @@ RootCause       file:line + mechanism + Must-NOT-change list; 2 adversarial vote
 RegressionTest  failing test (red for the right reason) + green guard test per MNC item; committed as
                 test(<area>): ... on a fix/<KEY>-<slug> branch it creates when HEAD is a base branch
                 (/sdd offers the branch in its launch confirmation)
+                runs in the repo the root cause names; stops when it names no single repo
 Fix             minimal change; regression and guard tests are immutable
 Gates           detected tooling per repo; auto-fix loop
-Review          the fix diff on correctness and security with two verify votes (plus a second security pass
-                on risk areas); one fix round for confirmed critical/major findings, then gates and re-verify
+Review          the fix diff on correctness and security with one check per finding (plus a second security
+                pass on risk areas); one fix round for confirmed critical/major findings, then gates and a re-check
 Acceptance      re-walk the ORIGINAL report and every MNC behavior (diff-checked)
 Docs            doc-impact list computed in script, owners mapped, affected docs updated, one grader pass; skipped as "no doc owns this" when none exists
 Report          verdict + manual test plan (a `[BUG-1]` step plus one per MNC item, coverage checked in script) + Prevention (bug class and the guard that would catch it, proposed only) + Next

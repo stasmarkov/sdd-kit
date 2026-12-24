@@ -14,8 +14,8 @@ and merges both repos in order.
 Reference pages, so this chapter doesn't repeat them:
 
 - [USAGE-EXAMPLES.md, section 1 "Feature from a ticket"](../../reference/usage-examples.md#1-feature-from-a-ticket) and [section 9 "Review before merge"](../../reference/usage-examples.md#9-review-before-merge)
-- [`/sdd` route reference: ship-feature](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md): args, phases, outputs, done-when
-- [`deep-review` skill](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/deep-review/SKILL.md) and its [report template](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/deep-review/references/adversarial-review.md#report-template)
+- [`/sdd` route reference: ship-feature](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/sdd/references/ship-feature.md): args, phases, outputs, done-when
+- [`deep-review` skill](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/deep-review/SKILL.md) and its [report template](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/deep-review/references/adversarial-review.md#report-template)
 
 | | |
 |---|---|
@@ -145,7 +145,7 @@ Workflow({ name: "sdd-kit:ship-feature", args: {
 The session runs in the workspace root, so `spec` is the repo-relative path. The resolver accepts
 "a full folder name or path". The bare id `spec-HIRE-6-job-applications` would be looked up in
 `~/work/hireboard/.ai/specs/`, the untracked scratch folder, and fail (F2). Both dev servers are
-running (`php artisan serve --port=8000`, `npm run dev`) so the Visual and Acceptance phases can
+running (`php artisan serve --port=8000`, `npm run dev`) so the Acceptance phase can
 drive the browser.
 
 *Simulated run, abridged (watch it with `/workflows`):*
@@ -165,14 +165,14 @@ Build       1 schema doc + migration + model + factory                 laravel-b
 Gates       api  pint ✓  phpstan ✓  php artisan test ✓  composer audit ✓
             web  lint ✓  tsc ✓  next build ✓  vitest ✓  npm audit ✓  contract-sync ✓
 Converge    round 1: every AC and MNC has a test or manual step; no gap tasks appended
-Visual      /jobs/[id]/apply, /applications, /employer/applications at 375/768/1440: no issues
-Review      5 dimensions + deep security pass → 3 candidate findings → 0 confirmed (two verifier votes each, refuted)
+Review      5 dimensions + deep security pass → 3 candidate findings → 0 confirmed (one check each, refuted)
 Fix         stopped (clean) after 0 round(s); fixed none; remaining none
 Acceptance  journey re-walked at http://localhost:3000:
               new candidate without profile → apply → "Create your candidate profile before
                 you apply." banner, link to /profile ✓
               after saving a profile → apply → redirect /applications?applied=1, banner ✓
               employer@acme.test → /employer/applications lists the applicant ✓
+              the three pages on desktop and mobile: no visual issues ✓
               AC-1..AC-8 ✓   MNC-1 ShowJobPostingTest unchanged ✓   MNC-2 guest /jobs/{id} ✓
 Docs        api/docs/api/api-contracts.md: 3 endpoints, error codes
 TestPlan    api/.ai/specs/spec-HIRE-6-job-applications/manual-test.md (5 steps)
@@ -533,7 +533,7 @@ In the `api/` session:
 ```
 
 For `web/`, the diff has to come from the web repo's git, so run it there. Headless works the
-same way as in CI ([standard-review reference](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/plugins/sdd-kit/skills/deep-review/references/standard-review.md#ci-integration)):
+same way as in CI ([standard-review reference](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/plugins/sdd-kit/skills/deep-review/references/standard-review.md#ci-integration)):
 
 ```bash
 cd ~/work/hireboard/web

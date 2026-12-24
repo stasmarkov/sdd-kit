@@ -77,14 +77,16 @@ holds the variable and not the token. Keep every secret in an environment variab
 
 ## Browser checks
 
-When a workflow's Reproduce, Visual or Acceptance step needs a browser, it
+When a workflow's Reproduce or Acceptance step needs a browser, it
 drives it with Playwright MCP: it asserts on the page's accessibility snapshot and checks console
 errors and failed network requests on every page. When the Playwright tools are unavailable,
 the workflow agent falls back to Claude in Chrome, and when neither is available the check is reported
-as "not run", never as passed. Playwright needs Google Chrome, or Chromium with
+as "not run", never as passed. In `ship-feature` the Acceptance walk includes the
+visual checks when UI files changed, and one step before the build saves pictures of the affected
+pages to compare with, unless the task names a design. Playwright needs Google Chrome, or Chromium with
 `--browser chromium` (see [Prerequisites](INSTALLATION.md#prerequisites)). For a stack that
 declares E2E tests (the Next.js add-on) Playwright is also a quality gate, and when
 `playwright.config.*` exists `ship-feature` turns the acceptance walk into an
 `e2e/<spec>.spec.ts` test traced to the acceptance criteria (`{ e2e: false }` skips it).
 
-Rare topics: [Playwright in plugin mode](INSTALLATION.md#playwright-in-plugin-mode), [third-party risk notes](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/reference/third-party.md).
+Rare topics: [Playwright in plugin mode](INSTALLATION.md#playwright-in-plugin-mode), [third-party risk notes](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/docs/reference/third-party.md).

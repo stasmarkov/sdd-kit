@@ -498,6 +498,13 @@
             "type": "string"
           }
         },
+        "uiPaths": {
+          "type": "array",
+          "description": "Regular expressions, case-sensitive, on repo-relative paths: the files of this stack that can change what a user sees (templates, styles, screens, images, visible texts). A changed file that matches one, and no testIntegrity.testPaths pattern, starts the visual check of ship-feature. Without it the patterns of the other stack apply.",
+          "items": {
+            "type": "string"
+          }
+        },
         "explore": {
           "type": "array",
           "description": "Where this stack keeps things, as rows for the code-explorer prompts: what to look for and where (globs, directories or patterns).",
@@ -1126,6 +1133,13 @@
           },
           "sourceDirs": {
             "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "uiPaths": {
+            "type": "array",
+            "description": "Regular expressions, case-sensitive, on repo-relative paths: the files of this stack that can change what a user sees (templates, styles, screens, images, visible texts). A changed file that matches one, and no testIntegrity.testPaths pattern, starts the visual check of ship-feature. Without it the patterns of the other stack apply.",
             "items": {
               "type": "string"
             }

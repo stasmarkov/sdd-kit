@@ -7,6 +7,29 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.11.0] - 2026-12-24
+
+Cheaper and more reliable runs: `ship-feature` checks each finding once, runs tests and linters from a script, looks only at the repositories a task touches and walks through the browser once. The saving is estimated at about a quarter of a run's tokens; it has not been measured yet.
+
+### Fixed
+
+- **Tasks go to the right repository.** In a project with several repos, a task goes to the repo its label names: the stack, the role (`backend`, `frontend`), or the path or folder. Before, a label such as `(frontend)` could fall back to the backend repo and its agent. When a label fits no repo, or more than one, `ship-feature` stops before it changes anything and says how to fix the label. `fix-bug` takes the repo its root cause names and stops when it names none.
+- **The final checks have agents in reserve.** `ship-feature` keeps a quarter of the agent cap, at most 20, for the gate script, Acceptance, the test-integrity check, the second review, Docs and the test plan. Re-checks can no longer use them up.
+- **The visual check runs for every stack.** `ship-feature` knew only `tsx`, `jsx`, `html`, `css`, `scss` and `less`, so a change to a Blade or Twig template, a Vue page or a SwiftUI screen was skipped with "no UI files changed". Each stack now names its own UI files in the new `uiPaths` field of its manifest; a stack without the field uses a broad fallback list, and test files never count. A UI file that only a Fix round changed is looked at too, and so are pages that a backend repo serves itself.
+- **Empty repositories do not take part.** A repo folder without files gets no gate, check, warning or walk unless a task starts it, and is named once as skipped. Notes from Detect other than the uncommitted-repo warning are listed and no longer block SHIP.
+
+### Changed
+
+- **One check per finding.** `ship-feature`, `fix-bug` and `greenfield-build` check each review finding with one agent instead of two votes and a tie-break. After a fix only critical and major findings are checked again; a fixed minor one counts as fixed when the gates are green, and the report marks it as not re-checked.
+- **Proof with each serious finding.** A critical or major finding must state its trigger, the wrong result and why no guard stops it. Without one of these it counts as minor, and the report lists it with its first severity.
+- **Tests and linters run from a script.** In `ship-feature` on Claude Code one light agent starts the new `scripts/run-gates.mjs`, which runs the planned gates of every repo and writes their output to `.ai/logs/gates/`. A gate agent starts only for a repo with a gate that did not pass, when the script result cannot be used, or for a stack with a build-gate guard (Next.js). Codex and Cursor keep one gate agent per repo.
+- **Only touched repositories are checked.** Gates, the test-integrity check and contract-sync run only for repos that a task goes to or in which the run changed a file.
+- **One browser walk, at the end.** `ship-feature` has no separate visual walk any more. The Acceptance walk, after the fixes, also does the visual checks when UI files changed, once per touched frontend. A critical or major visual fault ends the run FIX-FIRST with a task for it.
+- **The look is compared with a reference.** The walk compares each changed page with the design the task names, otherwise with a picture of the same page from before the build. A difference the task did not ask for is a finding. One light agent takes the pictures before the build, only when a task changes the look and has no design, and saves them to `.ai/logs/visual/`. The Assurance table and the report name every page that had no reference.
+- **Code-writing agents report what they did not check.** The Laravel, Next.js, Drupal, iOS and React Native agents, and the agent `/new-stack` scaffolds, now list every change and anything important that failed, was assumed or was not read or tested.
+- **`adversarial-reviewer` states its review rules in plain language** instead of capitalized MUST and MUST NOT lists.
+- **Model ID examples** in the docs and workflow comments use the current Opus and Sonnet IDs. Workflows still run on the `opus` and `sonnet` aliases.
+
 ## [4.10.0] - 2026-12-23
 
 Isolated copies of a DDEV project, so an urgent fix can run beside work that is already going on.

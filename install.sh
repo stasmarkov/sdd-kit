@@ -712,6 +712,9 @@ stage_hook_scripts() {
     if [[ -f "$HOOK_SCRIPTS_DIR/workflow-cost.mjs" ]]; then
         cp "$HOOK_SCRIPTS_DIR/workflow-cost.mjs" "$STAGE/scripts/"
     fi
+    if [[ -f "$HOOK_SCRIPTS_DIR/run-gates.mjs" ]]; then
+        cp "$HOOK_SCRIPTS_DIR/run-gates.mjs" "$STAGE/scripts/"
+    fi
     if [[ -f "$HOOK_SCRIPTS_DIR/sdd-kit-settings.mjs" ]]; then
         cp "$HOOK_SCRIPTS_DIR/sdd-kit-settings.mjs" "$STAGE/scripts/"
     fi

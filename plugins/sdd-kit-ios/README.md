@@ -3,7 +3,7 @@
 
 iOS/Swift add-on: ios-mobile-dev agent, ios-native (with SwiftUI code templates in its assets) and swift-testing skills.
 
-- Version: 4.10.0
+- Version: 4.11.0
 - Keywords: ios, swift, swiftui
 
 ## Install
@@ -16,4 +16,4 @@ iOS/Swift add-on: ios-mobile-dev agent, ios-native (with SwiftUI code templates 
 ## Learn more
 
 - [Docs site](https://stasmarkov.github.io/sdd-kit/)
-- [Worked example: Hireboard](https://github.com/stasmarkov/sdd-kit/blob/v4.10.0/docs/examples/job-board/README.md)
+- [Worked example: Hireboard](https://github.com/stasmarkov/sdd-kit/blob/v4.11.0/docs/examples/job-board/README.md)
